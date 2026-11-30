@@ -189,6 +189,10 @@
           <span>📚 Hospital Manuals</span>
           <span id="badge-count-manuals" class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-700 text-slate-300">0</span>
         </button>
+        <button type="button" onclick="switchTab('forms')" id="tab-btn-forms" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 bg-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition-all">
+          <span>📋 4 Hospital Forms</span>
+          <span id="badge-count-forms" class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-700 text-slate-300">0</span>
+        </button>
       </nav>
 
       <div class="flex items-center gap-2">
@@ -349,6 +353,56 @@
 
     </div>
 
+    <!-- ========================================================== -->
+    <!-- TAB 4: 4 HOSPITAL FORMS CONTENT                            -->
+    <!-- ========================================================== -->
+    <div id="tab-content-forms" class="tab-pane hidden flex flex-col gap-4">
+
+      <!-- 4 Form Hubs Selector & Search -->
+      <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl flex flex-col gap-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Select Form Hub (4 Official Categories):</span>
+            <a id="forms-hub-link" href="./consent.html" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-blue-400 hover:text-blue-300 hover:underline inline-flex items-center gap-1">
+              <span>View Live Hub Page</span>
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            </a>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <input type="text" id="forms-search" oninput="filterForms()" placeholder="Search forms in hub..." class="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+            <svg class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </div>
+        </div>
+
+        <!-- 4 Form Category Pills -->
+        <div class="flex flex-wrap gap-1.5" id="forms-category-pills">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Forms List Table -->
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-950/60 text-slate-400 uppercase tracking-wider font-bold border-b border-slate-800 text-[10px]">
+              <tr>
+                <th class="px-3 py-3 w-20 text-center">Order</th>
+                <th class="px-4 py-3">Form Name &amp; Description</th>
+                <th class="px-4 py-3">PDF / Document URL</th>
+                <th class="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="forms-table-body" class="divide-y divide-slate-800 text-slate-200">
+              <tr>
+                <td colspan="4" class="px-5 py-8 text-center text-slate-500">Loading hospital forms...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
   </main>
 
   <!-- ================= MODALS ================= -->
@@ -418,9 +472,16 @@
           <input type="text" id="comm-title" required placeholder="e.g. CPR MOM NOV - 2026, INFECTION CONTROL MOM" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
         </div>
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">PDF File URL (Strictly Port 3000)</label>
-          <input type="text" id="comm-url" required value="http://192.168.101.75:3000/files/" placeholder="http://192.168.101.75:3000/files/your-file.pdf" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono focus:outline-none focus:border-blue-500">
-          <p class="text-[10px] text-slate-500 mt-1">Hospital files server runs on port 3000. Just append the filename.</p>
+          <label class="block font-semibold text-slate-300 mb-1">Upload PDF File (Optional)</label>
+          <div class="flex items-center gap-2">
+            <input type="file" id="comm-file-input" accept=".pdf,.doc,.docx,.xls,.xlsx,application/pdf" onchange="handleCmsFileUpload(this, 'comm-url', 'comm-title', 'comm-upload-status')" class="block w-full text-[11px] text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600/20 file:text-blue-300 hover:file:bg-blue-600/30 cursor-pointer bg-slate-950 border border-slate-800 rounded-xl p-1.5">
+          </div>
+          <p id="comm-upload-status" class="text-[10px] text-slate-400 mt-1">Select a PDF to upload directly, or paste a URL below.</p>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">PDF File URL (Uploaded Path or Port 3000)</label>
+          <input type="text" id="comm-url" required value="http://192.168.101.75:3000/files/" placeholder="http://192.168.101.75:3000/files/your-file.pdf or /uploads/file.pdf" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono focus:outline-none focus:border-blue-500">
+          <p class="text-[10px] text-slate-500 mt-1">Auto-filled when you upload a PDF above, or paste a :3000/files/ URL.</p>
         </div>
         <div class="flex items-center gap-2 pt-2">
           <input type="checkbox" id="comm-isNew" checked class="w-4 h-4 rounded text-blue-600 focus:ring-0 bg-slate-950 border-slate-800 cursor-pointer">
@@ -463,8 +524,13 @@
           <input type="text" id="manual-title" required placeholder="e.g. ICU Infection Control Manual" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
         </div>
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">PDF File URL (Strictly Port 3000)</label>
-          <input type="text" id="manual-url" required value="http://192.168.101.75:3000/files/" placeholder="http://192.168.101.75:3000/files/your-file.pdf" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono focus:outline-none focus:border-blue-500">
+          <label class="block font-semibold text-slate-300 mb-1">Upload PDF File (Optional)</label>
+          <input type="file" id="manual-file-input" accept=".pdf,.doc,.docx,.xls,.xlsx,application/pdf" onchange="handleCmsFileUpload(this, 'manual-url', 'manual-title', 'manual-upload-status')" class="block w-full text-[11px] text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600/20 file:text-blue-300 hover:file:bg-blue-600/30 cursor-pointer bg-slate-950 border border-slate-800 rounded-xl p-1.5">
+          <p id="manual-upload-status" class="text-[10px] text-slate-400 mt-1">Select a PDF to upload directly, or paste a URL below.</p>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">PDF File URL (Uploaded Path or Port 3000)</label>
+          <input type="text" id="manual-url" required value="http://192.168.101.75:3000/files/" placeholder="http://192.168.101.75:3000/files/your-file.pdf or /uploads/file.pdf" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono focus:outline-none focus:border-blue-500">
         </div>
         <div class="flex items-center gap-2 pt-2">
           <input type="checkbox" id="manual-isNew" class="w-4 h-4 rounded text-blue-600 focus:ring-0 bg-slate-950 border-slate-800 cursor-pointer">
@@ -474,6 +540,51 @@
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
           <button type="button" onclick="closeModal('modal-manual')" class="px-4 py-2 rounded-xl font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Cancel</button>
           <button type="submit" class="px-4 py-2 rounded-xl font-bold bg-blue-600 text-white hover:bg-blue-500">Save Manual</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Hospital Form Upload / Edit Modal (Consent, Common, HR, IT) -->
+  <div id="modal-form" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+        <h3 id="modal-form-title" class="text-sm font-bold text-white">Upload / Add Hospital Form</h3>
+        <button type="button" onclick="closeModal('modal-form')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form onsubmit="saveFormItem(event)" class="space-y-4 text-xs">
+        <input type="hidden" id="form-edit-index" value="-1">
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Target Form Hub (4 Official Hubs)</label>
+          <select id="form-target-category" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
+            <option value="consent-forms">Consent Forms (consent.html)</option>
+            <option value="common-forms">Common / Clinical Forms (commonforms.html)</option>
+            <option value="hr-forms">HR Forms (hrforms.html)</option>
+            <option value="it-forms">IT Forms (itforms.html)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Upload PDF Document (Max 25 MB)</label>
+          <input type="file" id="form-file-input" accept=".pdf,.doc,.docx,.xls,.xlsx,application/pdf" onchange="handleCmsFileUpload(this, 'form-url', 'form-name', 'form-upload-status')" class="block w-full text-[11px] text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600/20 file:text-emerald-300 hover:file:bg-emerald-600/30 cursor-pointer bg-slate-950 border border-slate-800 rounded-xl p-1.5">
+          <p id="form-upload-status" class="text-[10px] text-slate-400 mt-1">Select a PDF from your computer to upload and auto-fill the link below.</p>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Form Title</label>
+          <input type="text" id="form-name" required placeholder="e.g. Surgical Consent Form, Employee Exit Clearance" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Description</label>
+          <textarea id="form-desc" rows="2" placeholder="Short clinical or departmental description shown on the form card..." class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500"></textarea>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Document URL (Auto-filled on upload, or paste :3000/files/ URL)</label>
+          <input type="text" id="form-url" required placeholder="/uploads/your-form.pdf or http://192.168.101.75:3000/files/..." class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono focus:outline-none focus:border-blue-500">
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+          <button type="button" onclick="closeModal('modal-form')" class="px-4 py-2 rounded-xl font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl font-bold bg-blue-600 text-white hover:bg-blue-500">Save Form</button>
         </div>
       </form>
     </div>
@@ -519,11 +630,17 @@
     let committeesData = [];
     let manualsData = {};
     let activeManualCategory = '5-nabh';
+    let formsData = {};
+    let activeFormCategory = 'consent-forms';
     let cmsPasskey = sessionStorage.getItem('aph_cms_passkey') || '';
     let pendingChanges = {
       announcements: false,
       committees: false,
-      manuals: false
+      manuals: false,
+      'consent-forms': false,
+      'common-forms': false,
+      'hr-forms': false,
+      'it-forms': false
     };
 
     // Category labels map for manuals
@@ -536,6 +653,14 @@
       '6-clinical': '6th Clinical',
       '6-nonclinical': '6th Non-Clinical',
       '6-policy': '6th Policies'
+    };
+
+    // Official 4 Hospital Forms hubs
+    const FORM_CATEGORIES = {
+      'consent-forms': { label: '📝 Consent Forms', hubUrl: './consent.html' },
+      'common-forms': { label: '🩺 Common Forms', hubUrl: './commonforms.html' },
+      'hr-forms': { label: '👥 HR Forms', hubUrl: './hrforms.html' },
+      'it-forms': { label: '💻 IT Forms', hubUrl: './itforms.html' }
     };
 
     // Initialize CMS on page load
@@ -598,6 +723,7 @@
       if (adminName) adminName.textContent = currentAdminUser?.name || 'Administrator';
 
       renderManualCategoryPills();
+      renderFormCategoryPills();
       loadAllData();
     }
 
@@ -690,6 +816,7 @@
       clearOrderChanged('announcements');
       clearOrderChanged('committees');
       clearOrderChanged('manuals');
+      Object.keys(FORM_CATEGORIES).forEach(k => clearOrderChanged(k));
       showLoginView();
       showToast('Logged out of CMS.');
     }
@@ -730,8 +857,19 @@
       if (tab === 'announcements') addBtnText.textContent = 'New Announcement';
       else if (tab === 'committees') addBtnText.textContent = 'New Committee MOM';
       else if (tab === 'manuals') addBtnText.textContent = 'New Manual / SOP';
+      else if (tab === 'forms') addBtnText.textContent = 'Upload / Add Form';
 
       updateUnsavedUI();
+    }
+
+    function resetUploadField(fileInputId, statusElId, defaultHint) {
+      const fi = document.getElementById(fileInputId);
+      if (fi) fi.value = '';
+      const st = document.getElementById(statusElId);
+      if (st) {
+        st.textContent = defaultHint || 'Select a PDF from your computer to upload, or paste a URL below.';
+        st.className = 'text-[10px] text-slate-400 mt-1';
+      }
     }
 
     function openAddModal() {
@@ -751,6 +889,7 @@
         document.getElementById('comm-title').value = '';
         document.getElementById('comm-url').value = 'http://192.168.101.75:3000/files/';
         document.getElementById('comm-isNew').checked = true;
+        resetUploadField('comm-file-input', 'comm-upload-status');
         openModal('modal-committee');
       } else if (currentTab === 'manuals') {
         document.getElementById('modal-manual-title').textContent = 'Add Manual / SOP';
@@ -759,7 +898,17 @@
         document.getElementById('manual-title').value = '';
         document.getElementById('manual-url').value = 'http://192.168.101.75:3000/files/';
         document.getElementById('manual-isNew').checked = false;
+        resetUploadField('manual-file-input', 'manual-upload-status');
         openModal('modal-manual');
+      } else if (currentTab === 'forms') {
+        document.getElementById('modal-form-title').textContent = 'Upload / Add Hospital Form';
+        document.getElementById('form-edit-index').value = '-1';
+        document.getElementById('form-target-category').value = activeFormCategory;
+        document.getElementById('form-name').value = '';
+        document.getElementById('form-desc').value = '';
+        document.getElementById('form-url').value = '';
+        resetUploadField('form-file-input', 'form-upload-status', 'Select a PDF from your computer to upload and auto-fill the link below.');
+        openModal('modal-form');
       }
     }
 
@@ -768,21 +917,24 @@
       await Promise.all([
         loadAnnouncements(),
         loadCommittees(),
-        loadManuals()
+        loadManuals(),
+        loadForms()
       ]);
     }
 
     async function reloadCurrentData() {
-      if (pendingChanges[currentTab]) {
-        if (!confirm(`You have unsaved order changes in ${currentTab}. Refreshing will discard them. Continue?`)) {
+      const pendingKey = currentTab === 'forms' ? activeFormCategory : currentTab;
+      if (pendingChanges[pendingKey]) {
+        if (!confirm(`You have unsaved order changes in ${pendingKey}. Refreshing will discard them. Continue?`)) {
           return;
         }
-        clearOrderChanged(currentTab);
+        clearOrderChanged(pendingKey);
       }
       showToast('Refreshing latest records...');
       if (currentTab === 'announcements') await loadAnnouncements();
       else if (currentTab === 'committees') await loadCommittees();
       else if (currentTab === 'manuals') await loadManuals();
+      else if (currentTab === 'forms') await loadForms();
       showToast('Data refreshed.');
     }
 
@@ -1034,6 +1186,7 @@
       document.getElementById('comm-title').value = item.title || '';
       document.getElementById('comm-url').value = item.url || 'http://192.168.101.75:3000/files/';
       document.getElementById('comm-isNew').checked = !!item.isNew;
+      resetUploadField('comm-file-input', 'comm-upload-status');
       openModal('modal-committee');
     }
 
@@ -1181,6 +1334,7 @@
       document.getElementById('manual-title').value = item.title || '';
       document.getElementById('manual-url').value = item.url || 'http://192.168.101.75:3000/files/';
       document.getElementById('manual-isNew').checked = !!item.isNew;
+      resetUploadField('manual-file-input', 'manual-upload-status');
       openModal('modal-manual');
     }
 
@@ -1223,6 +1377,265 @@
       renderManualCategoryPills();
       renderManualsTable();
       showToast('Manual deleted.');
+    }
+
+    // 4. HOSPITAL FORMS (4 HUBS: CONSENT, COMMON, HR, IT) + PDF FILE UPLOAD
+    async function loadSingleFormCategory(catKey) {
+      const res = await fetch(`/api/cms/data?type=${catKey}`, { cache: 'no-store' });
+      const parsed = await res.json();
+      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.forms)) {
+        formsData[catKey] = parsed;
+      } else if (Array.isArray(parsed)) {
+        formsData[catKey] = { forms: parsed };
+      } else {
+        formsData[catKey] = { forms: [] };
+      }
+    }
+
+    async function loadForms() {
+      try {
+        await Promise.all(Object.keys(FORM_CATEGORIES).map(k => loadSingleFormCategory(k)));
+      } catch (err) {
+        console.error('Failed to load hospital forms:', err);
+      }
+      renderFormCategoryPills();
+      renderFormsTable();
+    }
+
+    function renderFormCategoryPills() {
+      const container = document.getElementById('forms-category-pills');
+      if (!container) return;
+
+      let totalForms = 0;
+      Object.keys(FORM_CATEGORIES).forEach(k => {
+        const list = formsData[k]?.forms;
+        totalForms += Array.isArray(list) ? list.length : 0;
+      });
+      const badgeEl = document.getElementById('badge-count-forms');
+      if (badgeEl) badgeEl.textContent = totalForms;
+
+      const hubLink = document.getElementById('forms-hub-link');
+      if (hubLink && FORM_CATEGORIES[activeFormCategory]) {
+        hubLink.href = formsData[activeFormCategory]?.hubUrl || FORM_CATEGORIES[activeFormCategory].hubUrl;
+      }
+
+      container.innerHTML = Object.entries(FORM_CATEGORIES).map(([catKey, meta]) => {
+        const list = formsData[catKey]?.forms;
+        const count = Array.isArray(list) ? list.length : 0;
+        const isActive = catKey === activeFormCategory;
+        return `
+          <button type="button" onclick="selectFormCategory('${catKey}')" class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${isActive ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'}">
+            <span>${meta.label}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectFormCategory(catKey) {
+      activeFormCategory = catKey;
+      renderFormCategoryPills();
+      renderFormsTable();
+    }
+
+    function renderFormsTable() {
+      const tbody = document.getElementById('forms-table-body');
+      if (!tbody) return;
+      const list = Array.isArray(formsData[activeFormCategory]?.forms) ? formsData[activeFormCategory].forms : [];
+      const q = (document.getElementById('forms-search')?.value || '').toLowerCase().trim();
+
+      const filtered = q
+        ? list.filter(f =>
+            (f.name || '').toLowerCase().includes(q) ||
+            (f.desc || '').toLowerCase().includes(q) ||
+            (f.url || '').toLowerCase().includes(q)
+          )
+        : list;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-5 py-8 text-center text-slate-500">No forms found in this category. Click "Upload / Add Form" to add one.</td></tr>';
+        return;
+      }
+
+      const isFiltered = filtered.length !== list.length;
+
+      tbody.innerHTML = filtered.map((item) => {
+        const realIdx = list.indexOf(item);
+        return `
+          <tr draggable="${!isFiltered}" data-type="forms" data-index="${realIdx}"
+              ondragstart="handleDragStart(event, 'forms', ${realIdx})"
+              ondragover="handleDragOver(event, 'forms', ${realIdx})"
+              ondragleave="handleDragLeave(event)"
+              ondrop="handleDrop(event, 'forms', ${realIdx})"
+              ondragend="handleDragEnd(event)"
+              class="hover:bg-slate-800/40 transition-colors group">
+            <td class="px-3 py-3 text-center whitespace-nowrap">
+              <div class="flex items-center justify-center gap-1 select-none">
+                <span class="${!isFiltered ? 'drag-handle' : 'opacity-30 cursor-not-allowed'} p-1 text-slate-500 hover:text-blue-400 rounded hover:bg-slate-800 transition-colors" title="${!isFiltered ? 'Drag row to reorder position' : 'Clear search filter to drag and reorder'}">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 8h16M4 16h16" /></svg>
+                </span>
+                <span class="text-[11px] font-mono font-bold text-slate-400 w-5 text-right">${realIdx + 1}</span>
+                <div class="flex flex-col ml-0.5">
+                  <button type="button" onclick="moveItem('forms', ${realIdx}, -1)" ${realIdx === 0 ? 'disabled' : ''} class="text-[9px] text-slate-500 hover:text-white disabled:opacity-20 leading-none py-0.5 cursor-pointer" title="Move Up">▲</button>
+                  <button type="button" onclick="moveItem('forms', ${realIdx}, 1)" ${realIdx === list.length - 1 ? 'disabled' : ''} class="text-[9px] text-slate-500 hover:text-white disabled:opacity-20 leading-none py-0.5 cursor-pointer" title="Move Down">▼</button>
+                </div>
+              </div>
+            </td>
+            <td class="px-4 py-3">
+              <div class="font-bold text-slate-200">${escapeHtml(item.name)}</div>
+              ${item.desc ? `<div class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">${escapeHtml(item.desc)}</div>` : ''}
+            </td>
+            <td class="px-4 py-3 font-mono text-[11px] text-slate-400">
+              <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="hover:text-blue-400 hover:underline flex items-center gap-1 truncate max-w-md">
+                <span>${escapeHtml(item.url)}</span>
+                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              </a>
+            </td>
+            <td class="px-5 py-3 text-right whitespace-nowrap">
+              <button type="button" onclick="editFormItem('${activeFormCategory}', ${realIdx})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-400 font-semibold text-[11px] mr-1.5 transition-colors">Edit</button>
+              <button type="button" onclick="deleteFormItem('${activeFormCategory}', ${realIdx})" class="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-semibold text-[11px] transition-colors">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterForms() {
+      renderFormsTable();
+    }
+
+    function editFormItem(catKey, idx) {
+      const item = formsData[catKey]?.forms?.[idx];
+      if (!item) return;
+      document.getElementById('modal-form-title').textContent = 'Edit / Replace Hospital Form';
+      document.getElementById('form-edit-index').value = idx;
+      document.getElementById('form-target-category').value = catKey;
+      document.getElementById('form-name').value = item.name || '';
+      document.getElementById('form-desc').value = item.desc || '';
+      document.getElementById('form-url').value = item.url || '';
+      resetUploadField('form-file-input', 'form-upload-status', 'Upload a replacement PDF or edit fields below.');
+      openModal('modal-form');
+    }
+
+    async function saveFormItem(e) {
+      e.preventDefault();
+      if (!ensurePasskey()) return;
+
+      const idx = parseInt(document.getElementById('form-edit-index').value, 10);
+      const targetCat = document.getElementById('form-target-category').value;
+      let rawUrl = document.getElementById('form-url').value.trim();
+      rawUrl = rawUrl.replace(':1111/files/', ':3000/files/').replace(':2222/files/', ':3000/files/');
+
+      if (!formsData[targetCat] || typeof formsData[targetCat] !== 'object') {
+        formsData[targetCat] = { forms: [] };
+      }
+      if (!Array.isArray(formsData[targetCat].forms)) {
+        formsData[targetCat].forms = [];
+      }
+
+      const existing = (idx >= 0 && targetCat === activeFormCategory) ? (formsData[targetCat].forms[idx] || {}) : {};
+      const item = {
+        ...existing,
+        name: document.getElementById('form-name').value.trim(),
+        desc: document.getElementById('form-desc').value.trim(),
+        url: rawUrl
+      };
+
+      if (idx >= 0 && targetCat === activeFormCategory && idx < formsData[targetCat].forms.length) {
+        formsData[targetCat].forms[idx] = item;
+      } else {
+        formsData[targetCat].forms.unshift(item);
+      }
+
+      await saveCmsData(targetCat, formsData[targetCat]);
+      closeModal('modal-form');
+      activeFormCategory = targetCat;
+      renderFormCategoryPills();
+      renderFormsTable();
+      showToast('Hospital form saved successfully.');
+    }
+
+    async function deleteFormItem(catKey, idx) {
+      if (!ensurePasskey()) return;
+      const item = formsData[catKey]?.forms?.[idx];
+      if (!item || !confirm(`Delete form "${item.name}"?`)) return;
+      formsData[catKey].forms.splice(idx, 1);
+      await saveCmsData(catKey, formsData[catKey]);
+      renderFormCategoryPills();
+      renderFormsTable();
+      showToast('Hospital form deleted.');
+    }
+
+    // Reusable PDF/Document Uploader (Shared by 4 Forms, Committees, and Manuals)
+    async function handleCmsFileUpload(fileInput, urlInputId, titleInputId, statusElId) {
+      const file = fileInput?.files?.[0];
+      if (!file) return;
+      if (!ensurePasskey()) {
+        fileInput.value = '';
+        return;
+      }
+
+      const statusEl = document.getElementById(statusElId);
+      if (file.size > 25 * 1024 * 1024) {
+        if (statusEl) {
+          statusEl.textContent = 'File exceeds 25 MB limit.';
+          statusEl.className = 'text-[10px] text-rose-400 font-semibold mt-1';
+        }
+        showToast('File size must be under 25 MB.', true);
+        fileInput.value = '';
+        return;
+      }
+
+      if (statusEl) {
+        statusEl.textContent = `Uploading "${file.name}" (${(file.size / 1024).toFixed(0)} KB)...`;
+        statusEl.className = 'text-[10px] text-blue-400 font-semibold mt-1 animate-pulse';
+      }
+
+      try {
+        const base64Content = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Could not read selected file.'));
+          reader.readAsDataURL(file);
+        });
+
+        const res = await fetch('/api/cms/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            passkey: cmsPasskey,
+            token: currentAdminUser?.token || '',
+            filename: file.name,
+            contentBase64: base64Content
+          })
+        });
+        const result = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) showLoginView();
+          throw new Error(result.error || `Upload failed (HTTP ${res.status})`);
+        }
+
+        const urlInput = document.getElementById(urlInputId);
+        if (urlInput && result.url) {
+          urlInput.value = result.url;
+        }
+        const titleInput = document.getElementById(titleInputId);
+        if (titleInput && !titleInput.value.trim()) {
+          titleInput.value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        }
+
+        if (statusEl) {
+          statusEl.textContent = `✅ Uploaded "${result.filename}" (${(result.sizeBytes / 1024).toFixed(0)} KB) -> ${result.url}`;
+          statusEl.className = 'text-[10px] text-emerald-400 font-semibold mt-1';
+        }
+        showToast(`Uploaded ${result.filename} cleanly.`);
+      } catch (err) {
+        if (statusEl) {
+          statusEl.textContent = `❌ ${err.message}`;
+          statusEl.className = 'text-[10px] text-rose-400 font-semibold mt-1';
+        }
+        showToast(err.message, true);
+      }
     }
 
     // Generic Backend Save Helper
@@ -1333,6 +1746,13 @@
         renderManualsTable();
         markOrderChanged('manuals');
         showToast(`Manual moved to position #${toIdx + 1}. Click 'Save Changes' to update portal.`);
+      } else if (type === 'forms') {
+        const list = formsData[activeFormCategory]?.forms || [];
+        const [moved] = list.splice(fromIdx, 1);
+        list.splice(toIdx, 0, moved);
+        renderFormsTable();
+        markOrderChanged(activeFormCategory);
+        showToast(`Form moved to position #${toIdx + 1}. Click 'Save Changes' to update portal.`);
       }
     }
 
@@ -1379,6 +1799,15 @@
         renderManualsTable();
         markOrderChanged('manuals');
         showToast(`Manual moved to #${targetIdx + 1}. Click 'Save Changes' to update portal.`);
+      } else if (type === 'forms') {
+        const list = formsData[activeFormCategory]?.forms || [];
+        if (targetIdx < 0 || targetIdx >= list.length) return;
+        const temp = list[index];
+        list[index] = list[targetIdx];
+        list[targetIdx] = temp;
+        renderFormsTable();
+        markOrderChanged(activeFormCategory);
+        showToast(`Form moved to #${targetIdx + 1}. Click 'Save Changes' to update portal.`);
       }
     }
 
@@ -1391,6 +1820,22 @@
     function clearOrderChanged(type) {
       pendingChanges[type] = false;
       updateUnsavedUI();
+    }
+
+    const CMS_LABEL_MAP = {
+      announcements: 'Announcements',
+      committees: 'Committees & MOM',
+      manuals: 'Hospital Manuals',
+      'consent-forms': 'Consent Forms',
+      'common-forms': 'Common Forms',
+      'hr-forms': 'HR Forms',
+      'it-forms': 'IT Forms'
+    };
+
+    function resolveTargetPendingKey() {
+      const preferred = currentTab === 'forms' ? activeFormCategory : currentTab;
+      if (pendingChanges[preferred]) return preferred;
+      return Object.keys(pendingChanges).find(k => pendingChanges[k]) || preferred;
     }
 
     function updateUnsavedUI() {
@@ -1409,8 +1854,7 @@
           unsavedBanner.classList.remove('translate-y-32', 'opacity-0', 'pointer-events-none');
           unsavedBanner.classList.add('translate-y-0', 'opacity-100');
         }
-        const labelMap = { announcements: 'Announcements', committees: 'Committees', manuals: 'Manuals' };
-        const labelStr = activeUnsavedTypes.map(t => labelMap[t] || t).join(', ');
+        const labelStr = activeUnsavedTypes.map(t => CMS_LABEL_MAP[t] || t).join(', ');
         if (bannerTag) bannerTag.textContent = labelStr;
         if (topBadge) topBadge.textContent = `${activeUnsavedTypes.length} Unsaved`;
       } else {
@@ -1424,7 +1868,7 @@
     }
 
     async function savePendingOrder(specificType = null) {
-      const targetType = specificType || (pendingChanges[currentTab] ? currentTab : (Object.keys(pendingChanges).find(k => pendingChanges[k]) || currentTab));
+      const targetType = specificType || resolveTargetPendingKey();
       
       if (!pendingChanges[targetType]) {
         showToast('No pending order changes to save.');
@@ -1453,17 +1897,14 @@
           payload = committeesData;
         } else if (targetType === 'manuals') {
           payload = manualsData;
+        } else if (FORM_CATEGORIES[targetType]) {
+          payload = formsData[targetType];
         }
 
         await saveCmsData(targetType, payload);
         clearOrderChanged(targetType);
 
-        const typeLabels = {
-          announcements: 'Announcements',
-          committees: 'Committees & MOM',
-          manuals: 'Hospital Manuals'
-        };
-        showToast(`✅ ${typeLabels[targetType] || 'Document'} order saved! Reflected live on portal.`);
+        showToast(`✅ ${CMS_LABEL_MAP[targetType] || 'Document'} order saved! Reflected live on portal.`);
       } catch (err) {
         showToast(`Failed to save order: ${err.message}`, true);
       } finally {
@@ -1475,9 +1916,8 @@
     }
 
     async function discardPendingOrder() {
-      const targetType = pendingChanges[currentTab] ? currentTab : (Object.keys(pendingChanges).find(k => pendingChanges[k]) || currentTab);
-      const labelMap = { announcements: 'Announcements', committees: 'Committees & MOM', manuals: 'Hospital Manuals' };
-      const displayLabel = labelMap[targetType] || targetType;
+      const targetType = resolveTargetPendingKey();
+      const displayLabel = CMS_LABEL_MAP[targetType] || targetType;
 
       if (!confirm(`Discard all pending order changes for ${displayLabel}? This will revert to the saved order.`)) {
         return;
@@ -1489,6 +1929,10 @@
         await loadCommittees();
       } else if (targetType === 'manuals') {
         await loadManuals();
+      } else if (FORM_CATEGORIES[targetType]) {
+        await loadSingleFormCategory(targetType);
+        renderFormCategoryPills();
+        renderFormsTable();
       }
       clearOrderChanged(targetType);
       showToast(`Reverted ${displayLabel} to saved order.`);

@@ -10,6 +10,10 @@ import os
 import sys
 import json
 import re
+import base64
+import mimetypes
+import shutil
+import subprocess
 import threading
 import urllib.request
 import urllib.error
@@ -93,6 +97,48 @@ PORT = CONFIGURED_PORTS[0]
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CATALOG_PATH = os.path.join(BASE_DIR, 'data', 'portal_catalog.json')
+CMS_UPLOAD_DIR = os.path.join(BASE_DIR, 'data', 'uploads')
+CMS_ALLOWED_FILES = {
+    'announcements': 'data/announcements.json',
+    'committees': 'data/committees.json',
+    'manuals': 'data/manuals.json',
+    'consent-forms': 'data/consent-forms.json',
+    'common-forms': 'data/common-forms.json',
+    'hr-forms': 'data/hr-forms.json',
+    'it-forms': 'data/it-forms.json',
+}
+CMS_UPLOAD_ALLOWED_EXTS = {'.pdf', '.doc', '.docx', '.xls', '.xlsx'}
+CMS_MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
+
+
+def _is_cms_authorized(passkey: str, token: str) -> bool:
+    """Validate CMS admin passkey or management-role session token."""
+    expected_passkey = os.environ.get('APH_CMS_PASSKEY', 'aph@2026')
+    if passkey and passkey == expected_passkey:
+        return True
+    if token:
+        try:
+            from security_auth import verify_signed_session_token, ACCESS_MANAGEMENT
+            t_payload = verify_signed_session_token(token)
+            if t_payload and t_payload.get('role') == ACCESS_MANAGEMENT:
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _refresh_portal_catalog_async() -> None:
+    """Rebuild portal_catalog.json in background and reload search index."""
+    def _worker():
+        try:
+            gen_script = os.path.join(BASE_DIR, 'scripts', 'generate_catalog.py')
+            if os.path.isfile(gen_script):
+                subprocess.run([sys.executable, gen_script], cwd=BASE_DIR, capture_output=True, timeout=15)
+            load_catalog()
+        except Exception as err:
+            print(f"⚠️ Catalog refresh warning: {err}")
+
+    threading.Thread(target=_worker, daemon=True).start()
 
 # =========================================================================
 # 1. CATALOG LOADING & INDEXING
@@ -6005,20 +6051,43 @@ class APHPortalRequestHandler(SimpleHTTPRequestHandler):
             self.send_json_response(200, search_result)
             return
 
+        # Serve CMS-uploaded PDF/document assets directly from persistent data/uploads/
+        clean_req_path = urllib.parse.unquote(self.path.split('?')[0])
+        if clean_req_path.startswith('/uploads/'):
+            rel_name = os.path.basename(clean_req_path[len('/uploads/'):])
+            if not rel_name or rel_name in ('.', '..'):
+                self.send_error(404, "Uploaded file not found.")
+                return
+            upload_root = os.path.abspath(CMS_UPLOAD_DIR)
+            file_path = os.path.abspath(os.path.join(upload_root, rel_name))
+            if not file_path.startswith(upload_root + os.sep) or not os.path.isfile(file_path):
+                self.send_error(404, "Uploaded file not found.")
+                return
+            try:
+                ctype, _ = mimetypes.guess_type(file_path)
+                ctype = ctype or 'application/pdf'
+                with open(file_path, 'rb') as f:
+                    data_bytes = f.read()
+                self.send_response(200)
+                self.send_header('Content-Type', ctype)
+                self.send_header('Content-Disposition', f'inline; filename="{rel_name}"')
+                self.send_header('Content-Length', str(len(data_bytes)))
+                self.end_headers()
+                self.wfile.write(data_bytes)
+            except Exception as e:
+                self.send_error(500, f"Error reading uploaded file: {str(e)}")
+            return
+
         # CMS Data GET endpoint
         if self.path.startswith('/api/cms/data'):
             parsed = urllib.parse.urlparse(self.path)
             params = urllib.parse.parse_qs(parsed.query)
             cms_type = params.get('type', [''])[0].strip().lower()
-            allowed_files = {
-                'announcements': 'data/announcements.json',
-                'committees': 'data/committees.json',
-                'manuals': 'data/manuals.json'
-            }
-            if cms_type not in allowed_files:
-                self.send_json_response(400, {'error': 'Invalid CMS resource type. Supported: announcements, committees, manuals.'})
+            if cms_type not in CMS_ALLOWED_FILES:
+                supported = ', '.join(CMS_ALLOWED_FILES.keys())
+                self.send_json_response(400, {'error': f'Invalid CMS resource type. Supported: {supported}.'})
                 return
-            fpath = os.path.join(BASE_DIR, allowed_files[cms_type])
+            fpath = os.path.join(BASE_DIR, CMS_ALLOWED_FILES[cms_type])
             if os.path.exists(fpath):
                 try:
                     with open(fpath, 'r', encoding='utf-8') as f:
@@ -6366,7 +6435,69 @@ class APHPortalRequestHandler(SimpleHTTPRequestHandler):
                 self.send_json_response(500, {'error': f'CMS login error: {str(e)}'})
             return
 
-        # 4. Lightweight CMS Save Endpoint
+        # 4. CMS File Upload Endpoint (stores PDFs/docs in data/uploads/)
+        if self.path == '/api/cms/upload':
+            content_length = int(self.headers.get('Content-Length', 0))
+            if content_length <= 0 or content_length > (CMS_MAX_UPLOAD_BYTES * 2):
+                self.send_json_response(400, {'error': 'Invalid or oversized upload payload (max 25 MB).'})
+                return
+            post_data = self.rfile.read(content_length)
+            try:
+                body = json.loads(post_data.decode('utf-8')) if post_data else {}
+                passkey = str(body.get('passkey', '')).strip()
+                token = str(body.get('token', '')).strip() or self.headers.get('X-Session-Token', '').strip()
+                if not _is_cms_authorized(passkey, token):
+                    self.send_json_response(401, {'error': 'Invalid administrator passkey or unauthenticated session.'})
+                    return
+
+                raw_filename = os.path.basename(str(body.get('filename', '')).strip())
+                raw_b64 = str(body.get('contentBase64', '')).strip()
+                if not raw_filename or not raw_b64:
+                    self.send_json_response(400, {'error': 'Both filename and file content are required.'})
+                    return
+
+                # Strip data URI prefix if present (e.g. data:application/pdf;base64,...)
+                if ',' in raw_b64 and raw_b64.lower().startswith('data:'):
+                    raw_b64 = raw_b64.split(',', 1)[1]
+
+                raw_bytes = base64.b64decode(raw_b64, validate=True)
+                if len(raw_bytes) == 0 or len(raw_bytes) > CMS_MAX_UPLOAD_BYTES:
+                    self.send_json_response(400, {'error': 'File must be non-empty and under 25 MB.'})
+                    return
+
+                base_name, ext = os.path.splitext(raw_filename)
+                ext = ext.lower()
+                if ext not in CMS_UPLOAD_ALLOWED_EXTS:
+                    self.send_json_response(400, {'error': f'Unsupported file type "{ext}". Allowed: PDF, DOC, DOCX, XLS, XLSX.'})
+                    return
+                if ext == '.pdf' and not raw_bytes[:1024].lstrip().startswith(b'%PDF-'):
+                    self.send_json_response(400, {'error': 'Invalid PDF file signature.'})
+                    return
+
+                safe_base = re.sub(r'[^a-zA-Z0-9._ -]+', '_', base_name).strip(' .') or 'hospital-form'
+                safe_filename = f"{safe_base}{ext}"
+                os.makedirs(CMS_UPLOAD_DIR, exist_ok=True)
+                dest_path = os.path.join(CMS_UPLOAD_DIR, safe_filename)
+
+                temp_path = dest_path + '.tmp'
+                with open(temp_path, 'wb') as f:
+                    f.write(raw_bytes)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(temp_path, dest_path)
+
+                file_url = f"/uploads/{urllib.parse.quote(safe_filename)}"
+                self.send_json_response(200, {
+                    'status': 'success',
+                    'filename': safe_filename,
+                    'url': file_url,
+                    'sizeBytes': len(raw_bytes),
+                })
+            except Exception as e:
+                self.send_json_response(500, {'error': f'Failed to upload CMS file: {str(e)}'})
+            return
+
+        # 5. Lightweight CMS Save Endpoint
         if self.path == '/api/cms/save':
             content_length = int(self.headers.get('Content-Length', 0))
             post_data = self.rfile.read(content_length)
@@ -6377,27 +6508,11 @@ class APHPortalRequestHandler(SimpleHTTPRequestHandler):
                 cms_type = body.get('type', '').strip().lower()
                 payload = body.get('data')
 
-                expected_passkey = os.environ.get('APH_CMS_PASSKEY', 'aph@2026')
-                is_auth = (passkey == expected_passkey)
-                if not is_auth and token:
-                    try:
-                        from security_auth import verify_signed_session_token, ACCESS_MANAGEMENT
-                        t_payload = verify_signed_session_token(token)
-                        if t_payload and t_payload.get('role') == ACCESS_MANAGEMENT:
-                            is_auth = True
-                    except Exception:
-                        pass
-
-                if not is_auth:
+                if not _is_cms_authorized(passkey, token):
                     self.send_json_response(401, {'error': 'Invalid administrator passkey or unauthenticated session.'})
                     return
 
-                allowed_files = {
-                    'announcements': 'data/announcements.json',
-                    'committees': 'data/committees.json',
-                    'manuals': 'data/manuals.json'
-                }
-                if cms_type not in allowed_files:
+                if cms_type not in CMS_ALLOWED_FILES:
                     self.send_json_response(400, {'error': f'Unsupported CMS type: {cms_type}'})
                     return
 
@@ -6405,18 +6520,17 @@ class APHPortalRequestHandler(SimpleHTTPRequestHandler):
                     self.send_json_response(400, {'error': 'Data payload is required.'})
                     return
 
-                target_file = os.path.join(BASE_DIR, allowed_files[cms_type])
+                target_file = os.path.join(BASE_DIR, CMS_ALLOWED_FILES[cms_type])
                 os.makedirs(os.path.dirname(target_file), exist_ok=True)
 
                 # Create backup
                 if os.path.exists(target_file):
-                    import shutil
                     try:
                         shutil.copyfile(target_file, target_file + '.bak')
                     except Exception as err:
                         print(f"⚠️ CMS backup warning: {err}")
 
-                # Enforce port 3000 for all file document links
+                # Enforce port 3000 for external /files/ document links while preserving local /uploads/
                 data_str = json.dumps(payload, indent=2, ensure_ascii=False)
                 data_str = data_str.replace(':1111/files/', ':3000/files/').replace(':2222/files/', ':3000/files/')
                 clean_payload = json.loads(data_str)
@@ -6429,18 +6543,13 @@ class APHPortalRequestHandler(SimpleHTTPRequestHandler):
                     os.fsync(f.fileno())
                 os.replace(temp_file, target_file)
 
-                # Refresh in-memory registries if needed
-                if cms_type == 'announcements':
-                    pass
-                elif cms_type == 'committees':
-                    try:
-                        reload_committee_catalog()
-                    except Exception:
-                        pass
+                # Refresh catalog index when document collections change
+                if cms_type != 'announcements':
+                    _refresh_portal_catalog_async()
 
                 self.send_json_response(200, {
                     'status': 'success',
-                    'message': f'{cms_type.capitalize()} updated successfully.'
+                    'message': f'{cms_type.replace("-", " ").title()} updated successfully.'
                 })
             except Exception as e:
                 self.send_json_response(500, {'error': f'Failed to save CMS data: {str(e)}'})

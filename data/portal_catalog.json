@@ -90,6 +90,15 @@
     "hubPage": "./consent.html"
   },
   {
+    "title": "REQUEST FORM FOR ADDING A NEW DRUG TO THE FORMULARY",
+    "url": "http://192.168.101.75:3000/files/REQUEST FORM FOR ADDING A NEW DRUG TO THE FORMULARY.pdf",
+    "canonicalUrl": "http://192.168.101.75:3000/files/REQUEST FORM FOR ADDING A NEW DRUG TO THE FORMULARY.pdf",
+    "category": "Common Forms",
+    "description": "REQUEST FORM FOR ADDING A NEW DRUG TO THE FORMULARY (Common Forms)",
+    "badge": "Clinical",
+    "hubPage": "./commonforms.html"
+  },
+  {
     "title": "Code Blue",
     "url": "http://192.168.101.75:3000/files/Code.pdf",
     "canonicalUrl": "http://192.168.101.75:3000/files/Code.pdf",
@@ -639,18 +648,18 @@
     "hubPage": "./itforms.html"
   },
   {
-    "title": "COMMITTEE’S SCHEDULED CALENDAR-2026",
-    "url": "http://192.168.101.75:3000/files/Committee’s Scheduled Calendar-2026.pdf",
-    "canonicalUrl": "http://192.168.101.75:3000/files/Committee’s Scheduled Calendar-2026.pdf",
+    "title": "SCHEDULED CALENDER – MOCK DRILL FOR THE YEAR -2026",
+    "url": "http://192.168.101.75:3000/files/SCHEDULED CALENDER – MOCK DRILL FOR THE YEAR -2026.pdf",
+    "canonicalUrl": "http://192.168.101.75:3000/files/SCHEDULED CALENDER – MOCK DRILL FOR THE YEAR -2026.pdf",
     "category": "Committees & MOM",
     "description": "Statutory hospital committee meeting minutes, audit calendar, or clinical governance record",
     "badge": "Committee",
     "hubPage": "./comitee.html"
   },
   {
-    "title": "SCHEDULED CALENDER – MOCK DRILL FOR THE YEAR -2026",
-    "url": "http://192.168.101.75:3000/files/SCHEDULED CALENDER – MOCK DRILL FOR THE YEAR -2026.pdf",
-    "canonicalUrl": "http://192.168.101.75:3000/files/SCHEDULED CALENDER – MOCK DRILL FOR THE YEAR -2026.pdf",
+    "title": "COMMITTEE’S SCHEDULED CALENDAR-2026",
+    "url": "http://192.168.101.75:3000/files/Committee’s Scheduled Calendar-2026.pdf",
+    "canonicalUrl": "http://192.168.101.75:3000/files/Committee’s Scheduled Calendar-2026.pdf",
     "category": "Committees & MOM",
     "description": "Statutory hospital committee meeting minutes, audit calendar, or clinical governance record",
     "badge": "Committee",
