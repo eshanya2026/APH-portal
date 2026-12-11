@@ -648,7 +648,7 @@
   <section id="core-systems" class="relative z-20 scroll-mt-20 sm:scroll-mt-24 -mt-20 sm:-mt-24 md:-mt-28 lg:-mt-32 px-4 sm:px-6 lg:px-12 max-w-7xl mx-auto pb-12 sm:pb-16">
     
     <!-- 5 Enterprise Systems Cards Grid -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
+    <div id="core-systems-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
       
       <!-- Card 1: HIS System -->
       <a id="card-his-system" href="http://192.168.103.37/BB15SE/Backbone/admin/login.aspx" target="_blank" rel="noopener noreferrer" class="system-card aspect-square bg-white rounded-2xl px-3 py-4 border border-slate-200/90 shadow-sm flex flex-col items-center justify-center gap-3 group transition-all">
@@ -713,7 +713,7 @@
     </div>
 
     <!-- App cards: Category → Title → metadata → Action (no divider line) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    <div id="in-house-apps-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
 
       <a href="http://192.168.103.158:8081" target="_blank" rel="noopener noreferrer" class="inhouse-card group flex flex-col bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-sm">
         <div class="h-36 bg-white flex items-center justify-center p-4 border-b border-slate-100">
@@ -1731,10 +1731,8 @@
         <a href="./intercom.html" class="hover:text-blue-400 transition-colors">Intercom Directory</a>
         <a href="./comitee.html" class="hover:text-blue-400 transition-colors">Committees</a>
         <a href="./manuals.html" class="hover:text-blue-400 transition-colors">Manuals</a>
-        <a href="./admin" class="hover:text-blue-400 text-slate-500 flex items-center gap-1 transition-colors">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          <span>Portal Admin</span>
-        </a>
+        <a href="http://www.mapims.online/" target="_blank" rel="noopener noreferrer" class="hover:text-blue-400 transition-colors">HRMS - Admin</a>
+        <a href="http://www.mapims.online/staff" target="_blank" rel="noopener noreferrer" class="hover:text-blue-400 transition-colors">HRMS - Staff</a>
       </div>
 
       <!-- Copyright -->
@@ -6639,7 +6637,7 @@
       }
 
       // Auto-open application or form if recognized by backend/fallback and not already opened
-      if (!directAction && aiResult && (aiResult.auto_open_url || (aiResult.is_app && aiResult.links && aiResult.links[0]))) {
+      if (!directAction && aiResult && aiResult.auto_open !== false && (aiResult.auto_open_url || (aiResult.is_app && aiResult.links && aiResult.links[0]))) {
         const autoUrl = aiResult.auto_open_url || aiResult.links[0].url;
         const autoTitle = aiResult.auto_open_title || aiResult.links[0].title;
 
@@ -8232,5 +8230,89 @@
     }
   </script>
 
+  <!-- CMS-managed Portal Applications (data/applications.json, edited from /admin → Applications) -->
+  <script>
+    (function () {
+      function esc(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+      }
+      function safeUrl(u) {
+        u = String(u || '').trim();
+        if (!u) return '';
+        if (/^https?:\/\/\S+$/i.test(u)) return u;
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && !u.startsWith('//') && !/\s/.test(u)) return u;
+        return '';
+      }
+      function initials(name) {
+        var w = String(name || '').trim().split(/\s+/).filter(Boolean);
+        return (w.slice(0, 2).map(function (x) { return x[0]; }).join('') || '?').toUpperCase();
+      }
+      function slug(name) {
+        return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+      }
+
+      function coreTile(app, url, logo) {
+        var visual = logo
+          ? '<img src="' + esc(logo) + '" alt="' + esc(app.name) + ' Logo" class="max-h-12 max-w-[90%] object-contain" />'
+          : '<span class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 font-extrabold text-base flex items-center justify-center">' + esc(initials(app.name)) + '</span>';
+        return '<a id="card-cms-' + esc(slug(app.name)) + '" data-cms-app="1" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" class="system-card aspect-square bg-white rounded-2xl px-3 py-4 border border-slate-200/90 shadow-sm flex flex-col items-center justify-center gap-3 group transition-all relative">'
+          + (app.badge ? '<span class="absolute top-2 right-2 text-[9px] font-extrabold uppercase tracking-wider text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-1.5 py-0.5 rounded">' + esc(app.badge) + '</span>' : '')
+          + '<div class="flex justify-center items-center h-14 w-full">' + visual + '</div>'
+          + '<h3 class="text-sm font-bold text-center text-slate-900 leading-snug">' + esc(app.name) + '</h3>'
+          + '</a>';
+      }
+
+      function inhouseCard(app, url, logo) {
+        var visual = logo
+          ? '<img src="' + esc(logo) + '" alt="' + esc(app.name) + '" class="h-28 w-auto max-w-full object-contain" />'
+          : '<span class="w-20 h-20 rounded-2xl bg-blue-50 border border-blue-200 text-blue-700 font-extrabold text-2xl flex items-center justify-center">' + esc(initials(app.name)) + '</span>';
+        return '<a data-cms-app="1" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" class="inhouse-card group flex flex-col bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-sm relative">'
+          + (app.badge ? '<span class="absolute top-3 right-3 z-10 text-[9px] font-extrabold uppercase tracking-wider text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-1.5 py-0.5 rounded">' + esc(app.badge) + '</span>' : '')
+          + '<div class="h-36 bg-white flex items-center justify-center p-4 border-b border-slate-100">' + visual + '</div>'
+          + '<div class="flex flex-col flex-1 p-5">'
+          + '<div class="text-[10px] font-extrabold tracking-wider uppercase text-[#2563EB]">' + esc(app.category || 'Application') + '</div>'
+          + '<h3 class="text-base font-bold text-[#0F172A] leading-snug mt-1">' + esc(app.name) + '</h3>'
+          + '<div class="flex items-center justify-between gap-3 mt-3">'
+          + '<span class="text-xs font-medium text-[#64748B]">' + esc(app.meta || '') + '</span>'
+          + '<span class="text-xs font-bold text-[#2563EB] group-hover:underline whitespace-nowrap">Open Module →</span>'
+          + '</div></div></a>';
+      }
+
+      function render(apps) {
+        var coreGrid = document.getElementById('core-systems-grid');
+        var inhouseGrid = document.getElementById('in-house-apps-grid');
+        if (!coreGrid || !inhouseGrid) return;
+        document.querySelectorAll('[data-cms-app]').forEach(function (el) { el.remove(); });
+        var coreHtml = '', inhouseHtml = '';
+        var list = (Array.isArray(apps) ? apps : []).map(function (app, i) {
+          var o = app && app.order !== '' && app.order != null ? Number(app.order) : NaN;
+          return { app: app, i: i, o: isFinite(o) ? o : Infinity };
+        }).sort(function (a, b) { return (a.o - b.o) || (a.i - b.i); })
+          .map(function (x) { return x.app; });
+        list.forEach(function (app) {
+          if (!app || app.active === false || !app.name) return;
+          var url = safeUrl(app.url);
+          if (!url) return;
+          var logo = safeUrl(app.logo);
+          if (app.section === 'core') coreHtml += coreTile(app, url, logo);
+          else inhouseHtml += inhouseCard(app, url, logo);
+        });
+        if (coreHtml) coreGrid.insertAdjacentHTML('beforeend', coreHtml);
+        if (inhouseHtml) inhouseGrid.insertAdjacentHTML('beforeend', inhouseHtml);
+      }
+
+      function load() {
+        fetch('/api/cms/data?type=applications&_t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(render)
+          .catch(function (err) { console.warn('Could not load CMS applications:', err); });
+      }
+
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load);
+      else load();
+    })();
+  </script>
 </body>
 </html>

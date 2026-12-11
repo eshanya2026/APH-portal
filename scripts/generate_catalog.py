@@ -188,6 +188,62 @@ try:
 except Exception as e:
     print(f"Error loading manuals.json: {e}")
 
+# 7b. CMS-Managed Portal Applications (data/applications.json)
+try:
+    apps_path = os.path.join(DATA_DIR, 'applications.json')
+    if os.path.exists(apps_path):
+        with open(apps_path, 'r', encoding='utf-8') as f:
+            app_items = json.load(f)
+            if isinstance(app_items, list):
+                for item in app_items:
+                    if not isinstance(item, dict) or item.get('active') is False:
+                        continue
+                    app_name = (item.get('name') or item.get('title') or '').strip()
+                    app_url = (item.get('url') or '').strip()
+                    if not app_name or not app_url:
+                        continue
+                    section = (item.get('section') or 'inhouse').strip().lower()
+                    cat = (item.get('category') or ('Core Systems' if section == 'core' else 'In-House Developed Applications')).strip()
+                    meta = (item.get('meta') or '').strip()
+                    badge = (item.get('badge') or ('System' if section == 'core' else 'Application')).strip()
+                    desc = ' '.join(p for p in [cat, meta, badge, 'Hospital Application'] if p)
+                    hub = './index.html#core-systems' if section == 'core' else './index.html#in-house-apps'
+                    add_entry(
+                        title=app_name,
+                        url=app_url,
+                        category=cat,
+                        description=desc,
+                        badge=badge,
+                        hub_page=hub
+                    )
+except Exception as e:
+    print(f"Error loading applications.json: {e}")
+
+# 7c. CMS-Managed Announcements with Links (data/announcements.json)
+try:
+    ann_path = os.path.join(DATA_DIR, 'announcements.json')
+    if os.path.exists(ann_path):
+        with open(ann_path, 'r', encoding='utf-8') as f:
+            ann_items = json.load(f)
+            if isinstance(ann_items, list):
+                for item in ann_items:
+                    if not isinstance(item, dict) or item.get('active') is False:
+                        continue
+                    ann_title = (item.get('title') or item.get('text') or '').strip()
+                    ann_url = (item.get('url') or item.get('link') or '').strip()
+                    if not ann_title or not ann_url:
+                        continue
+                    add_entry(
+                        title=ann_title,
+                        url=ann_url,
+                        category="Announcements",
+                        description=item.get('text') or ann_title,
+                        badge="Notice",
+                        hub_page="./index.html"
+                    )
+except Exception as e:
+    print(f"Error loading announcements.json: {e}")
+
 # 8. Core Hospital Applications & Portals
 systems = [
     {

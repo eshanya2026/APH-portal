@@ -193,6 +193,10 @@
           <span>📋 4 Hospital Forms</span>
           <span id="badge-count-forms" class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-700 text-slate-300">0</span>
         </button>
+        <button type="button" onclick="switchTab('applications')" id="tab-btn-applications" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 bg-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition-all">
+          <span>🧩 Applications</span>
+          <span id="badge-count-applications" class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-700 text-slate-300">0</span>
+        </button>
       </nav>
 
       <div class="flex items-center gap-2">
@@ -403,6 +407,61 @@
 
     </div>
 
+    <!-- ========================================================== -->
+    <!-- TAB 5: PORTAL APPLICATIONS                                 -->
+    <!-- ========================================================== -->
+    <div id="tab-content-applications" class="tab-pane hidden flex flex-col gap-4">
+
+      <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-white">Portal Applications</h2>
+          <p class="text-xs text-slate-400">Add any application to the home portal. It appears in <strong class="text-slate-200">Core Enterprise Systems</strong> (logo tiles) or <strong class="text-slate-200">In-House Developed Applications</strong> (cards), after the built-in ones.</p>
+          <p class="text-[11px] text-slate-500 mt-1">Portal display order follows the <strong class="text-slate-300">#</strong> column. Type a position number, drag rows, use ▲▼, or pick a sort, then click <strong class="text-emerald-400">Save Changes</strong>.</p>
+        </div>
+        <div class="flex items-center gap-3 shrink-0 flex-wrap">
+        <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-400">
+          <span>Sort list:</span>
+          <select id="app-sort-select" onchange="sortApplications(this.value)" class="px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500 cursor-pointer">
+            <option value="">Choose order…</option>
+            <option value="name-asc">Name (A → Z)</option>
+            <option value="name-desc">Name (Z → A)</option>
+            <option value="section">Section (Core first, then In-House)</option>
+            <option value="category">Category (A → Z)</option>
+            <option value="active">Active first</option>
+          </select>
+        </label>
+        <a href="./#in-house-apps" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-blue-400 hover:text-blue-300 hover:underline inline-flex items-center gap-1 shrink-0">
+          <span>View on Portal</span>
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+        </a>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-950/60 text-slate-400 uppercase tracking-wider font-bold border-b border-slate-800 text-[10px]">
+              <tr>
+                <th class="px-3 py-3 w-20 text-center">Order</th>
+                <th class="px-4 py-3 w-16">Active</th>
+                <th class="px-4 py-3 w-16">Logo</th>
+                <th class="px-4 py-3">Application</th>
+                <th class="px-4 py-3">Portal Section</th>
+                <th class="px-4 py-3">Launch URL</th>
+                <th class="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="applications-table-body" class="divide-y divide-slate-800 text-slate-200">
+              <tr>
+                <td colspan="7" class="px-5 py-8 text-center text-slate-500">Loading applications...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
   </main>
 
   <!-- ================= MODALS ================= -->
@@ -590,6 +649,81 @@
     </div>
   </div>
 
+  <!-- 6. Portal Application Add/Edit Modal -->
+  <div id="modal-application" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+        <h3 id="modal-application-title" class="text-sm font-bold text-white">Add Application</h3>
+        <button type="button" onclick="closeModal('modal-application')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+
+      <form onsubmit="saveApplicationItem(event)" class="space-y-4 text-xs">
+        <input type="hidden" id="app-edit-index" value="-1">
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Application Name</label>
+          <input type="text" id="app-name" required maxlength="80" placeholder="e.g. Blood Bank Inventory, Diet Ordering System" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Launch URL</label>
+          <input type="text" id="app-url" required placeholder="http://192.168.103.158:8090 or https://app.example.org" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono focus:outline-none focus:border-blue-500">
+          <p class="text-[10px] text-slate-500 mt-1">Must start with http:// or https:// (or a portal-relative path like ./page.html). Opens in a new tab.</p>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Portal Section</label>
+          <select id="app-section" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
+            <option value="inhouse">In-House Developed Applications (card with category &amp; subtitle)</option>
+            <option value="core">Core Enterprise Systems (logo tile under search bar)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Category / Department</label>
+            <input type="text" id="app-category" maxlength="40" placeholder="e.g. Laboratory, Clinical Care" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Subtitle / Version</label>
+            <input type="text" id="app-meta" maxlength="40" placeholder="e.g. v1.0, OPD Live Stream" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Corner Badge (Optional)</label>
+            <input type="text" id="app-badge" maxlength="16" placeholder="e.g. NEW, BETA, AI" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Display Order (Position)</label>
+            <input type="number" id="app-order" min="1" step="1" placeholder="Last" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono focus:outline-none focus:border-blue-500">
+            <p id="app-order-hint" class="text-[10px] text-slate-500 mt-1">1 = first. Leave empty to add at the end.</p>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Upload Logo / Screenshot (Optional)</label>
+          <div class="flex items-center gap-3">
+            <div class="w-16 h-16 shrink-0 rounded-xl bg-white border border-slate-700 flex items-center justify-center overflow-hidden">
+              <img id="app-logo-preview" alt="" class="max-w-full max-h-full object-contain hidden">
+              <span id="app-logo-placeholder" class="text-[10px] text-slate-400 text-center leading-tight px-1">No logo</span>
+            </div>
+            <input type="file" id="app-logo-input" accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" onchange="handleAppLogoUpload(this)" class="block w-full text-[11px] text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600/20 file:text-blue-300 hover:file:bg-blue-600/30 cursor-pointer bg-slate-950 border border-slate-800 rounded-xl p-1.5">
+          </div>
+          <p id="app-logo-status" class="text-[10px] text-slate-400 mt-1">PNG, JPG, WEBP or GIF. Leave empty to show the application's initials.</p>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Logo URL</label>
+          <input type="text" id="app-logo" oninput="updateAppLogoPreview()" placeholder="/uploads/logo.png or assets/images/..." class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white font-mono focus:outline-none focus:border-blue-500">
+        </div>
+        <div class="flex items-center gap-2 pt-2">
+          <input type="checkbox" id="app-active" checked class="w-4 h-4 rounded text-blue-600 focus:ring-0 bg-slate-950 border-slate-800 cursor-pointer">
+          <label for="app-active" class="font-semibold text-slate-200 cursor-pointer">Active (Show on home portal)</label>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+          <button type="button" onclick="closeModal('modal-application')" class="px-4 py-2 rounded-xl font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl font-bold bg-blue-600 text-white hover:bg-blue-500">Save Application</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Floating Save Changes Notification Bar (Appears when dragging/reordering documents) -->
   <div id="unsaved-banner" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 border-2 border-emerald-500/70 shadow-2xl rounded-2xl px-5 py-3.5 flex items-center gap-4 backdrop-blur-md transition-all duration-300 translate-y-32 opacity-0 pointer-events-none">
     <div class="flex items-center gap-3">
@@ -632,6 +766,7 @@
     let activeManualCategory = '5-nabh';
     let formsData = {};
     let activeFormCategory = 'consent-forms';
+    let applicationsData = [];
     let cmsPasskey = sessionStorage.getItem('aph_cms_passkey') || '';
     let pendingChanges = {
       announcements: false,
@@ -640,7 +775,8 @@
       'consent-forms': false,
       'common-forms': false,
       'hr-forms': false,
-      'it-forms': false
+      'it-forms': false,
+      applications: false
     };
 
     // Category labels map for manuals
@@ -858,6 +994,7 @@
       else if (tab === 'committees') addBtnText.textContent = 'New Committee MOM';
       else if (tab === 'manuals') addBtnText.textContent = 'New Manual / SOP';
       else if (tab === 'forms') addBtnText.textContent = 'Upload / Add Form';
+      else if (tab === 'applications') addBtnText.textContent = 'Add Application';
 
       updateUnsavedUI();
     }
@@ -909,6 +1046,8 @@
         document.getElementById('form-url').value = '';
         resetUploadField('form-file-input', 'form-upload-status', 'Select a PDF from your computer to upload and auto-fill the link below.');
         openModal('modal-form');
+      } else if (currentTab === 'applications') {
+        openApplicationModal(-1);
       }
     }
 
@@ -918,7 +1057,8 @@
         loadAnnouncements(),
         loadCommittees(),
         loadManuals(),
-        loadForms()
+        loadForms(),
+        loadApplications()
       ]);
     }
 
@@ -935,6 +1075,7 @@
       else if (currentTab === 'committees') await loadCommittees();
       else if (currentTab === 'manuals') await loadManuals();
       else if (currentTab === 'forms') await loadForms();
+      else if (currentTab === 'applications') await loadApplications();
       showToast('Data refreshed.');
     }
 
@@ -1638,6 +1779,278 @@
       }
     }
 
+    // 5. PORTAL APPLICATIONS API & RENDERING
+    const APP_SECTIONS = {
+      core: 'Core Enterprise Systems',
+      inhouse: 'In-House Applications'
+    };
+
+    function isSafeAppUrl(url) {
+      const u = String(url || '').trim();
+      if (!u) return false;
+      if (/^https?:\/\/[^\s]+$/i.test(u)) return true;
+      // Portal-relative paths (./page.html, /uploads/x, assets/...) without a scheme
+      return !/^[a-z][a-z0-9+.-]*:/i.test(u) && !u.startsWith('//') && !/\s/.test(u);
+    }
+
+    async function loadApplications() {
+      try {
+        const res = await fetch('/api/cms/data?type=applications', { cache: 'no-store' });
+        applicationsData = res.ok ? await res.json() : [];
+        if (!Array.isArray(applicationsData)) applicationsData = [];
+      } catch (err) {
+        console.error('Failed to load applications:', err);
+        applicationsData = [];
+      }
+      // Respect stored "order" values (stable for ties / missing), then renumber 1..n
+      applicationsData = applicationsData
+        .map((item, i) => ({ item, i }))
+        .sort((a, b) => {
+          const oa = Number.isFinite(Number(a.item.order)) && a.item.order !== '' ? Number(a.item.order) : Infinity;
+          const ob = Number.isFinite(Number(b.item.order)) && b.item.order !== '' ? Number(b.item.order) : Infinity;
+          return oa - ob || a.i - b.i;
+        })
+        .map(x => x.item);
+      renumberApplications();
+      renderApplicationsTable();
+    }
+
+    function renderApplicationsTable() {
+      const tbody = document.getElementById('applications-table-body');
+      document.getElementById('badge-count-applications').textContent = applicationsData.length;
+
+      if (applicationsData.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-5 py-8 text-center text-slate-500">No custom applications yet. Click <strong class="text-slate-300">Add Application</strong> to publish one on the portal.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = applicationsData.map((item, idx) => {
+        const logoCell = item.logo && isSafeAppUrl(item.logo)
+          ? `<div class="w-10 h-10 rounded-lg bg-white flex items-center justify-center overflow-hidden"><img src="${escapeHtml(item.logo)}" alt="" class="max-w-full max-h-full object-contain"></div>`
+          : `<div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-[11px] font-extrabold text-slate-300">${escapeHtml(appInitials(item.name))}</div>`;
+        return `
+          <tr draggable="true" data-type="applications" data-index="${idx}"
+              ondragstart="handleDragStart(event, 'applications', ${idx})"
+              ondragover="handleDragOver(event, 'applications', ${idx})"
+              ondragleave="handleDragLeave(event)"
+              ondrop="handleDrop(event, 'applications', ${idx})"
+              ondragend="handleDragEnd(event)"
+              class="hover:bg-slate-800/40 transition-colors group ${item.active === false ? 'opacity-60' : ''}">
+            <td class="px-3 py-3 text-center whitespace-nowrap">
+              <div class="flex items-center justify-center gap-1 select-none">
+                <span class="drag-handle p-1 text-slate-500 hover:text-blue-400 rounded hover:bg-slate-800 transition-colors" title="Drag row to reorder position">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 8h16M4 16h16" /></svg>
+                </span>
+                <input type="number" min="1" max="${applicationsData.length}" value="${idx + 1}" onchange="setApplicationPosition(${idx}, this.value)" onclick="this.select()" class="w-11 px-1 py-0.5 bg-slate-950 border border-slate-700 rounded-md text-[11px] font-mono font-bold text-slate-200 text-center focus:outline-none focus:border-blue-500" title="Type a position number to move this application">
+                <div class="flex flex-col ml-0.5">
+                  <button type="button" onclick="moveItem('applications', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="text-[9px] text-slate-500 hover:text-white disabled:opacity-20 leading-none py-0.5 cursor-pointer" title="Move Up">▲</button>
+                  <button type="button" onclick="moveItem('applications', ${idx}, 1)" ${idx === applicationsData.length - 1 ? 'disabled' : ''} class="text-[9px] text-slate-500 hover:text-white disabled:opacity-20 leading-none py-0.5 cursor-pointer" title="Move Down">▼</button>
+                </div>
+              </div>
+            </td>
+            <td class="px-4 py-3">
+              <input type="checkbox" ${item.active !== false ? 'checked' : ''} onchange="toggleApplicationActive(${idx}, this.checked)" class="w-4 h-4 rounded text-blue-600 focus:ring-0 bg-slate-950 border-slate-700 cursor-pointer" title="Show on portal">
+            </td>
+            <td class="px-4 py-3">${logoCell}</td>
+            <td class="px-4 py-3">
+              <div class="font-bold text-slate-200 flex items-center gap-1.5">
+                <span>${escapeHtml(item.name)}</span>
+                ${item.badge ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-blue-500/20 text-blue-300 border border-blue-500/30">${escapeHtml(item.badge)}</span>` : ''}
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml([item.category, item.meta].filter(Boolean).join(' · ')) || '<span class="text-slate-600">—</span>'}</div>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${item.section === 'core' ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'}">${APP_SECTIONS[item.section] || APP_SECTIONS.inhouse}</span>
+            </td>
+            <td class="px-4 py-3 font-mono text-[11px] text-slate-400">
+              ${isSafeAppUrl(item.url)
+                ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="hover:text-blue-400 hover:underline flex items-center gap-1 truncate max-w-xs"><span>${escapeHtml(item.url)}</span></a>`
+                : `<span class="text-rose-400">${escapeHtml(item.url) || 'Missing URL'}</span>`}
+            </td>
+            <td class="px-5 py-3 text-right whitespace-nowrap">
+              <button type="button" onclick="openApplicationModal(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-400 font-semibold text-[11px] mr-1.5 transition-colors">Edit</button>
+              <button type="button" onclick="deleteApplicationItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-semibold text-[11px] transition-colors">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function appInitials(name) {
+      const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+      return (words.slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
+    }
+
+    function updateAppLogoPreview() {
+      const url = document.getElementById('app-logo').value.trim();
+      const img = document.getElementById('app-logo-preview');
+      const ph = document.getElementById('app-logo-placeholder');
+      if (url && isSafeAppUrl(url)) {
+        img.src = url;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+    }
+
+    function openApplicationModal(idx) {
+      const item = idx >= 0 ? applicationsData[idx] : null;
+      document.getElementById('modal-application-title').textContent = item ? 'Edit Application' : 'Add Application';
+      document.getElementById('app-edit-index').value = item ? idx : -1;
+      document.getElementById('app-name').value = item?.name || '';
+      document.getElementById('app-url').value = item?.url || '';
+      document.getElementById('app-section').value = item?.section === 'core' ? 'core' : 'inhouse';
+      document.getElementById('app-category').value = item?.category || '';
+      document.getElementById('app-meta').value = item?.meta || '';
+      document.getElementById('app-badge').value = item?.badge || '';
+      document.getElementById('app-logo').value = item?.logo || '';
+      document.getElementById('app-active').checked = item ? item.active !== false : true;
+      const orderInput = document.getElementById('app-order');
+      const maxPos = applicationsData.length + (item ? 0 : 1);
+      orderInput.max = maxPos;
+      orderInput.value = item ? idx + 1 : '';
+      document.getElementById('app-order-hint').textContent = `1 = first, ${maxPos} = last.${item ? '' : ' Leave empty to add at the end.'}`;
+      resetUploadField('app-logo-input', 'app-logo-status', "PNG, JPG, WEBP or GIF. Leave empty to show the application's initials.");
+      updateAppLogoPreview();
+      openModal('modal-application');
+    }
+
+    async function handleAppLogoUpload(fileInput) {
+      const file = fileInput?.files?.[0];
+      if (file && !/^image\/(png|jpeg|webp|gif)$/i.test(file.type)) {
+        showToast('Logo must be a PNG, JPG, WEBP or GIF image.', true);
+        fileInput.value = '';
+        return;
+      }
+      await handleCmsFileUpload(fileInput, 'app-logo', null, 'app-logo-status');
+      updateAppLogoPreview();
+    }
+
+    async function saveApplicationItem(e) {
+      e.preventDefault();
+      if (!ensurePasskey()) return;
+
+      const idx = parseInt(document.getElementById('app-edit-index').value, 10);
+      const url = document.getElementById('app-url').value.trim();
+      const logo = document.getElementById('app-logo').value.trim();
+      if (!isSafeAppUrl(url)) {
+        showToast('Launch URL must start with http:// or https:// (or be a portal-relative path).', true);
+        return;
+      }
+      if (logo && !isSafeAppUrl(logo)) {
+        showToast('Logo URL is not valid.', true);
+        return;
+      }
+
+      const item = {
+        name: document.getElementById('app-name').value.trim(),
+        url: url,
+        section: document.getElementById('app-section').value === 'core' ? 'core' : 'inhouse',
+        category: document.getElementById('app-category').value.trim(),
+        meta: document.getElementById('app-meta').value.trim(),
+        badge: document.getElementById('app-badge').value.trim(),
+        logo: logo,
+        active: document.getElementById('app-active').checked
+      };
+
+      const backup = applicationsData.map(a => ({ ...a }));
+      const isEdit = idx >= 0 && idx < applicationsData.length;
+      if (isEdit) applicationsData.splice(idx, 1);
+      const rawPos = parseInt(document.getElementById('app-order').value, 10);
+      const insertAt = Number.isFinite(rawPos)
+        ? Math.min(Math.max(rawPos, 1), applicationsData.length + 1) - 1
+        : (isEdit ? idx : applicationsData.length);
+      applicationsData.splice(insertAt, 0, item);
+      renumberApplications();
+
+      try {
+        await saveCmsData('applications', applicationsData);
+      } catch (err) {
+        applicationsData = backup;
+        return;
+      }
+      clearOrderChanged('applications');
+      closeModal('modal-application');
+      renderApplicationsTable();
+      showToast(`Application "${item.name}" saved. It is ${item.active ? 'now live' : 'hidden'} on the portal.`);
+    }
+
+    async function toggleApplicationActive(idx, isChecked) {
+      if (!ensurePasskey()) { renderApplicationsTable(); return; }
+      applicationsData[idx].active = isChecked;
+      try {
+        await saveCmsData('applications', applicationsData);
+        showToast(isChecked ? 'Application is now visible on portal.' : 'Application hidden from portal.');
+      } catch (err) {
+        applicationsData[idx].active = !isChecked;
+      }
+      renderApplicationsTable();
+    }
+
+    async function deleteApplicationItem(idx) {
+      if (!ensurePasskey()) return;
+      if (!confirm(`Remove application "${applicationsData[idx].name}" from the portal?`)) return;
+      const backup = applicationsData.map(a => ({ ...a }));
+      applicationsData.splice(idx, 1);
+      renumberApplications();
+      try {
+        await saveCmsData('applications', applicationsData);
+        clearOrderChanged('applications');
+        showToast('Application removed.');
+      } catch (err) {
+        applicationsData = backup;
+      }
+      renderApplicationsTable();
+    }
+
+    // Keep each application's "order" field equal to its 1-based list position
+    function renumberApplications() {
+      applicationsData.forEach((a, i) => { a.order = i + 1; });
+    }
+
+    function setApplicationPosition(idx, value) {
+      const total = applicationsData.length;
+      let pos = parseInt(value, 10);
+      if (!Number.isFinite(pos)) { renderApplicationsTable(); return; }
+      pos = Math.min(Math.max(pos, 1), total);
+      if (pos - 1 === idx) { renderApplicationsTable(); return; }
+      const [moved] = applicationsData.splice(idx, 1);
+      applicationsData.splice(pos - 1, 0, moved);
+      renumberApplications();
+      renderApplicationsTable();
+      markOrderChanged('applications');
+      showToast(`"${moved.name}" moved to position #${pos}. Click 'Save Changes' to update portal.`);
+    }
+
+    function sortApplications(mode) {
+      const select = document.getElementById('app-sort-select');
+      if (!mode) return;
+      const byText = (key) => (a, b) => String(a[key] || '').localeCompare(String(b[key] || ''), undefined, { sensitivity: 'base', numeric: true });
+      const byName = byText('name');
+      const comparators = {
+        'name-asc': byName,
+        'name-desc': (a, b) => byName(b, a),
+        'section': (a, b) => ((a.section === 'core' ? 0 : 1) - (b.section === 'core' ? 0 : 1)) || byName(a, b),
+        'category': (a, b) => byText('category')(a, b) || byName(a, b),
+        'active': (a, b) => ((a.active === false ? 1 : 0) - (b.active === false ? 1 : 0))
+      };
+      const cmp = comparators[mode];
+      if (cmp && applicationsData.length > 1) {
+        // Stable sort: ties keep their current relative order
+        applicationsData = applicationsData.map((item, i) => ({ item, i }))
+          .sort((a, b) => cmp(a.item, b.item) || a.i - b.i)
+          .map(x => x.item);
+        renumberApplications();
+        renderApplicationsTable();
+        markOrderChanged('applications');
+        showToast(`Sorted by ${select.options[select.selectedIndex].text}. Click 'Save Changes' to update portal.`);
+      }
+      select.value = '';
+    }
+
     // Generic Backend Save Helper
     async function saveCmsData(type, data) {
       if (!ensurePasskey()) throw new Error('Admin login required.');
@@ -1753,6 +2166,13 @@
         renderFormsTable();
         markOrderChanged(activeFormCategory);
         showToast(`Form moved to position #${toIdx + 1}. Click 'Save Changes' to update portal.`);
+      } else if (type === 'applications') {
+        const [moved] = applicationsData.splice(fromIdx, 1);
+        applicationsData.splice(toIdx, 0, moved);
+        renumberApplications();
+        renderApplicationsTable();
+        markOrderChanged('applications');
+        showToast(`Application moved to position #${toIdx + 1}. Click 'Save Changes' to update portal.`);
       }
     }
 
@@ -1808,6 +2228,15 @@
         renderFormsTable();
         markOrderChanged(activeFormCategory);
         showToast(`Form moved to #${targetIdx + 1}. Click 'Save Changes' to update portal.`);
+      } else if (type === 'applications') {
+        if (targetIdx < 0 || targetIdx >= applicationsData.length) return;
+        const temp = applicationsData[index];
+        applicationsData[index] = applicationsData[targetIdx];
+        applicationsData[targetIdx] = temp;
+        renumberApplications();
+        renderApplicationsTable();
+        markOrderChanged('applications');
+        showToast(`Application moved to #${targetIdx + 1}. Click 'Save Changes' to update portal.`);
       }
     }
 
@@ -1829,7 +2258,8 @@
       'consent-forms': 'Consent Forms',
       'common-forms': 'Common Forms',
       'hr-forms': 'HR Forms',
-      'it-forms': 'IT Forms'
+      'it-forms': 'IT Forms',
+      applications: 'Portal Applications'
     };
 
     function resolveTargetPendingKey() {
@@ -1899,6 +2329,8 @@
           payload = manualsData;
         } else if (FORM_CATEGORIES[targetType]) {
           payload = formsData[targetType];
+        } else if (targetType === 'applications') {
+          payload = applicationsData;
         }
 
         await saveCmsData(targetType, payload);
@@ -1933,6 +2365,8 @@
         await loadSingleFormCategory(targetType);
         renderFormCategoryPills();
         renderFormsTable();
+      } else if (targetType === 'applications') {
+        await loadApplications();
       }
       clearOrderChanged(targetType);
       showToast(`Reverted ${displayLabel} to saved order.`);

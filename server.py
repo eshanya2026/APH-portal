@@ -19,6 +19,7 @@ import urllib.request
 import urllib.error
 import urllib.parse
 import html
+from difflib import SequenceMatcher
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from typing import Dict, Any, List, Optional, Tuple
 from search_registry import (
@@ -106,8 +107,24 @@ CMS_ALLOWED_FILES = {
     'common-forms': 'data/common-forms.json',
     'hr-forms': 'data/hr-forms.json',
     'it-forms': 'data/it-forms.json',
+    'applications': 'data/applications.json',
 }
-CMS_UPLOAD_ALLOWED_EXTS = {'.pdf', '.doc', '.docx', '.xls', '.xlsx'}
+CMS_UPLOAD_DOC_EXTS = {'.pdf', '.doc', '.docx', '.xls', '.xlsx'}
+CMS_UPLOAD_IMAGE_EXTS = {'.png', '.jpg', '.jpeg', '.webp', '.gif'}
+CMS_UPLOAD_ALLOWED_EXTS = CMS_UPLOAD_DOC_EXTS | CMS_UPLOAD_IMAGE_EXTS
+
+
+def _image_signature_ok(ext: str, data: bytes) -> bool:
+    """Verify that uploaded image bytes match the claimed extension (blocks disguised files)."""
+    if ext == '.png':
+        return data.startswith(b'\x89PNG\r\n\x1a\n')
+    if ext in ('.jpg', '.jpeg'):
+        return data.startswith(b'\xff\xd8\xff')
+    if ext == '.gif':
+        return data[:6] in (b'GIF87a', b'GIF89a')
+    if ext == '.webp':
+        return data[:4] == b'RIFF' and data[8:12] == b'WEBP'
+    return False
 CMS_MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
 
 
@@ -491,25 +508,205 @@ def clean_filename(u):
     unquoted = urllib.parse.unquote(fname).strip()
     return unquoted.lower()
 
+CMS_LIVE_ITEMS = []
+CMS_APPLICATIONS = []
+
+
+def _read_json_safe(path: str, default=None):
+    try:
+        if os.path.exists(path):
+            with open(path, 'r', encoding='utf-8') as f:
+                return json.load(f)
+    except Exception as e:
+        print(f"⚠️ Warning reading {path}: {e}")
+    return default
+
+
+def load_cms_live_items() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Reads all CMS-managed JSON files directly so updates are immediately searchable."""
+    data_dir = os.path.join(BASE_DIR, 'data')
+    live_items: List[Dict[str, Any]] = []
+    cms_apps: List[Dict[str, Any]] = []
+
+    # 1. CMS Applications (data/applications.json)
+    apps_raw = _read_json_safe(os.path.join(data_dir, 'applications.json'), [])
+    if isinstance(apps_raw, list):
+        for app in apps_raw:
+            if not isinstance(app, dict) or app.get('active') is False:
+                continue
+            name = (app.get('name') or app.get('title') or '').strip()
+            url = (app.get('url') or '').strip()
+            if not name or not url:
+                continue
+            section = (app.get('section') or 'inhouse').strip().lower()
+            cat = (app.get('category') or ('Core Systems' if section == 'core' else 'In-House Developed Applications')).strip()
+            meta = (app.get('meta') or '').strip()
+            badge = (app.get('badge') or ('System' if section == 'core' else 'Application')).strip()
+            desc = ' '.join(p for p in [cat, meta, badge, 'CMS Hospital Application'] if p)
+            hub = './index.html#core-systems' if section == 'core' else './index.html#in-house-apps'
+            entry = {
+                "title": name,
+                "url": url,
+                "canonicalUrl": urllib.parse.unquote(url).strip(),
+                "category": cat,
+                "description": desc,
+                "badge": badge,
+                "hubPage": hub,
+                "is_cms_app": True,
+                "cms_source": "applications"
+            }
+            cms_apps.append(entry)
+            live_items.append(entry)
+
+    # 2. CMS Forms (common, consent, hr, it)
+    form_sources = [
+        ('common-forms.json', 'Common Forms', 'Clinical', './commonforms.html'),
+        ('consent-forms.json', 'Consent Forms', 'Medicolegal', './consent.html'),
+        ('hr-forms.json', 'HR Forms', 'HR', './hrforms.html'),
+        ('it-forms.json', 'IT Forms', 'IT', './itforms.html'),
+    ]
+    for fname, cat_label, badge_label, hub in form_sources:
+        fdata = _read_json_safe(os.path.join(data_dir, fname), {})
+        if isinstance(fdata, dict):
+            for item in fdata.get('forms', []):
+                if not isinstance(item, dict):
+                    continue
+                t = (item.get('name') or item.get('title') or '').strip()
+                u = (item.get('url') or '').strip()
+                if not t or not u:
+                    continue
+                d = (item.get('desc') or item.get('description') or f"{t} ({cat_label})").strip()
+                live_items.append({
+                    "title": t,
+                    "url": u,
+                    "canonicalUrl": urllib.parse.unquote(u).strip(),
+                    "category": cat_label,
+                    "description": d,
+                    "badge": badge_label,
+                    "hubPage": hub,
+                    "cms_source": fname
+                })
+
+    # 3. CMS Manuals
+    mdata = _read_json_safe(os.path.join(data_dir, 'manuals.json'), {})
+    if isinstance(mdata, dict):
+        for cat_key, items in mdata.items():
+            if not isinstance(items, list):
+                continue
+            edition = "NABH 5th Edition" if str(cat_key).startswith("5") else "NABH 6th Edition"
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                t = (item.get('title') or '').strip()
+                u = (item.get('url') or '').strip()
+                if not t or not u:
+                    continue
+                live_items.append({
+                    "title": f"{t} ({edition})",
+                    "url": u,
+                    "canonicalUrl": urllib.parse.unquote(u).strip(),
+                    "category": "Manuals & SOPs",
+                    "description": f"{edition} departmental standard operating procedure / manual",
+                    "badge": "Manual",
+                    "hubPage": "./manuals.html",
+                    "cms_source": "manuals.json"
+                })
+
+    # 4. CMS Committees
+    cdata = _read_json_safe(os.path.join(data_dir, 'committees.json'), [])
+    if isinstance(cdata, list):
+        for item in cdata:
+            if not isinstance(item, dict):
+                continue
+            t = (item.get('title') or '').strip()
+            u = (item.get('url') or '').strip()
+            if not t or not u:
+                continue
+            live_items.append({
+                "title": t,
+                "url": u,
+                "canonicalUrl": urllib.parse.unquote(u).strip(),
+                "category": "Committees & MOM",
+                "description": "Statutory hospital committee meeting minutes or clinical governance record",
+                "badge": "Committee",
+                "hubPage": "./comitee.html",
+                "cms_source": "committees.json"
+            })
+
+    # 5. CMS Announcements (if linked)
+    adata = _read_json_safe(os.path.join(data_dir, 'announcements.json'), [])
+    if isinstance(adata, list):
+        for item in adata:
+            if not isinstance(item, dict) or item.get('active') is False:
+                continue
+            t = (item.get('title') or item.get('text') or '').strip()
+            u = (item.get('url') or item.get('link') or '').strip()
+            if not t or not u:
+                continue
+            live_items.append({
+                "title": t,
+                "url": u,
+                "canonicalUrl": urllib.parse.unquote(u).strip(),
+                "category": "Announcements",
+                "description": (item.get('text') or t).strip(),
+                "badge": "Notice",
+                "hubPage": "./index.html",
+                "cms_source": "announcements.json"
+            })
+
+    return live_items, cms_apps
+
+
 def load_catalog():
-    global PORTAL_CATALOG, URL_MAP, FILENAME_MAP, TITLE_MAP
-    if not os.path.exists(CATALOG_PATH):
+    global PORTAL_CATALOG, URL_MAP, FILENAME_MAP, TITLE_MAP, CMS_LIVE_ITEMS, CMS_APPLICATIONS
+    base_catalog = []
+    if os.path.exists(CATALOG_PATH):
+        try:
+            with open(CATALOG_PATH, 'r', encoding='utf-8') as f:
+                base_catalog = json.load(f)
+        except Exception as e:
+            print(f"⚠️ Warning loading catalog JSON: {e}")
+    else:
         print(f"⚠️ Warning: Catalog file not found at {CATALOG_PATH}")
-        return
 
     try:
-        with open(CATALOG_PATH, 'r', encoding='utf-8') as f:
-            PORTAL_CATALOG = json.load(f)
+        live_items, cms_apps = load_cms_live_items()
+        CMS_LIVE_ITEMS = live_items
+        CMS_APPLICATIONS = cms_apps
 
-        # Strict global filter: Do not include PaperZero anywhere
-        PORTAL_CATALOG = [
-            item for item in PORTAL_CATALOG
-            if 'paperzero' not in item.get('title', '').lower() and 'paper.mapims' not in item.get('url', '').lower()
-        ]
+        # Merge live CMS items first (so latest CMS edits take priority), then base catalog
+        merged = []
+        seen_urls = set()
+        seen_titles = set()
+        for item in live_items + base_catalog:
+            if not isinstance(item, dict):
+                continue
+            u = (item.get('url') or '').strip()
+            t = (item.get('title') or '').strip()
+            if not u or not t:
+                continue
+            if 'paperzero' in t.lower() or 'paper.mapims' in u.lower():
+                continue
+            u_key = urllib.parse.unquote(u).strip().lower()
+            t_key = re.sub(r'[^a-z0-9]', '', t.lower())
+            if u_key in seen_urls or (t_key and t_key in seen_titles):
+                continue
+            seen_urls.add(u_key)
+            if t_key:
+                seen_titles.add(t_key)
+            merged.append(item)
+
+        PORTAL_CATALOG = merged
 
         URL_MAP.clear()
         FILENAME_MAP.clear()
         TITLE_MAP.clear()
+
+        # Sync CMS app URLs into PORTAL_APP_URLS if already defined
+        app_urls_dict = globals().get('PORTAL_APP_URLS')
+        if isinstance(app_urls_dict, dict):
+            for ca in cms_apps:
+                app_urls_dict[ca['url']] = ca['title']
 
         for item in PORTAL_CATALOG:
             url = item.get('url', '').strip()
@@ -1683,6 +1880,28 @@ def search_catalog_candidates(query, limit=6):
             score += url_hits * 15
             has_hit = True
 
+        # Fuzzy typo-tolerant token matching (e.g. 'incidnet' -> 'incident')
+        if active_tokens and not exact_title_hits:
+            fuzzy_title_hits = 0
+            fuzzy_desc_hits = 0
+            for qt in active_tokens:
+                if len(qt) < 4:
+                    continue
+                if any(SequenceMatcher(None, qt, tt).ratio() >= 0.80 for tt in title_tokens if len(tt) >= 4):
+                    fuzzy_title_hits += 1
+                elif any(SequenceMatcher(None, qt, dt).ratio() >= 0.82 for dt in (desc_tokens | cat_tokens) if len(dt) >= 4):
+                    fuzzy_desc_hits += 1
+            if fuzzy_title_hits:
+                score += fuzzy_title_hits * 32
+                has_hit = True
+            if fuzzy_desc_hits:
+                score += fuzzy_desc_hits * 14
+                has_hit = True
+
+        # Slight priority boost for live CMS-managed applications when matched
+        if has_hit and item.get('is_cms_app'):
+            score += 25
+
         # =========================================================================
         # SPECIALIZED DOMAIN INTENT BOOSTS
         # =========================================================================
@@ -2294,6 +2513,8 @@ PORTAL_APP_URLS = {
     "./itforms.html": "APH IT Forms Hub",
     "./index.html#quick-shortcuts-dock": "Quick Shortcuts Dock"
 }
+for _ca in CMS_APPLICATIONS:
+    PORTAL_APP_URLS[_ca['url']] = _ca['title']
 
 def tag_app_auto_open(resp: Dict[str, Any], registered: Optional[Dict[str, Any]] = None, intent: Any = None) -> Dict[str, Any]:
     if not isinstance(resp, dict):
@@ -4416,6 +4637,213 @@ def resolve_year_circular_query(query: str, verified_role: str = ACCESS_PUBLIC) 
         "grounding_status": "GROUNDED_CATALOG"
     }
 
+def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
+    """
+    Checks live CMS-managed applications (data/applications.json) and action-oriented
+    CMS forms so newly published or updated CMS items are immediately found even for
+    natural-language queries with typos (e.g. 'i need to raise the incidnet').
+    """
+    if not query or not CMS_LIVE_ITEMS:
+        return None
+
+    q_lower = query.lower().strip()
+    q_tokens = tokenize(q_lower)
+    informative_tokens = q_tokens - GENERIC_STOP_WORDS - {
+        'need', 'want', 'raise', 'submit', 'report', 'apply', 'open', 'launch',
+        'give', 'url', 'link', 'please', 'pls', 'bro', 'help', 'where', 'how',
+        'can', 'could', 'would', 'should', 'tell', 'show', 'find', 'get', 'use'
+    }
+    if not informative_tokens:
+        return None
+
+    # Do not intercept explicit SOP/policy/manual explanation questions
+    is_policy_question = any(k in q_lower for k in ['protocol', 'guideline', 'sop', 'policy', 'criteria', 'notice period', 'explain'])
+    is_action_or_app_query = any(k in q_lower for k in [
+        'need to', 'want to', 'raise', 'submit', 'report', 'apply', 'open', 'launch',
+        'url', 'link', 'portal', 'app', 'application', 'system', 'form', 'where is', 'how to'
+    ])
+
+    best_item = None
+    best_score = 0
+
+    # Score CMS Applications first, then CMS forms
+    for item in CMS_LIVE_ITEMS:
+        is_app = bool(item.get('is_cms_app'))
+        if not is_app and (is_policy_question or not is_action_or_app_query):
+            continue
+
+        title_lower = item.get('title', '').lower()
+        cat_lower = item.get('category', '').lower()
+        desc_lower = item.get('description', '').lower()
+        title_tokens = tokenize(title_lower)
+        meta_tokens = tokenize(cat_lower + ' ' + desc_lower)
+
+        score = 0
+        for qt in informative_tokens:
+            if qt in title_tokens or (len(qt) >= 4 and qt in title_lower):
+                score += 60
+            elif len(qt) >= 4 and any(SequenceMatcher(None, qt, tt).ratio() >= 0.80 for tt in title_tokens if len(tt) >= 4):
+                score += 48
+            elif qt in meta_tokens:
+                score += 25
+            elif len(qt) >= 4 and any(SequenceMatcher(None, qt, mt).ratio() >= 0.82 for mt in meta_tokens if len(mt) >= 4):
+                score += 18
+
+        if is_app and score > 0:
+            score += 20
+
+        if score > best_score:
+            best_score = score
+            best_item = item
+
+    # Require at least one solid title/fuzzy-title match (>= 48)
+    if not best_item or best_score < 48:
+        return None
+
+    is_app = bool(best_item.get('is_cms_app'))
+    url = best_item['url']
+    title = best_item['title']
+    cat = best_item.get('category', 'Hospital Portal')
+    badge = best_item.get('badge', 'Application' if is_app else 'Form')
+    hub_url = best_item.get('hubPage', './index.html#in-house-apps' if is_app else './index.html#forms')
+
+    if is_app:
+        answer = f"To do this, use **{title}** ({cat}). Launch it directly via the link: {url}"
+    else:
+        answer = f"You can access **{title}** ({cat}) directly here: {url}"
+
+    return {
+        "answer": answer,
+        "links": [
+            {"title": title, "url": url, "category": cat, "badge": badge},
+            {"title": "Portal Hub", "url": hub_url, "category": "Navigation", "badge": "Hub"}
+        ],
+        "suggestions": [title, "Hospital Forms Vault", "IT Helpdesk Ext: 2226"],
+        "auto_open": bool(is_app or url.lower().endswith('.pdf')),
+        "auto_open_url": url if (is_app or url.lower().endswith('.pdf')) else None,
+        "auto_open_title": title if (is_app or url.lower().endswith('.pdf')) else None,
+        "is_app": is_app,
+        "grounding_status": "CMS_LIVE_MATCH"
+    }
+
+
+def resolve_with_gemini_cms_catalog(query: str, candidates: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
+    """
+    Uses Gemini AI to semantically match natural-language user queries (e.g.
+    'i need to raise the incident', typos, or synonyms) against live CMS
+    applications, forms, manuals, and portal catalog items, returning only
+    verified URLs from the portal.
+    """
+    api_key = load_gemini_api_key()
+    if not api_key:
+        return None
+
+    # Collect verified items: all active CMS apps + top catalog candidates + CMS forms
+    pool: List[Dict[str, Any]] = []
+    seen_u = set()
+
+    def _add_pool(item: Dict[str, Any]):
+        u = (item.get('url') or '').strip()
+        t = (item.get('title') or '').strip()
+        if not u or not t:
+            return
+        uk = urllib.parse.unquote(u).strip().lower()
+        if uk in seen_u:
+            return
+        seen_u.add(uk)
+        pool.append(item)
+
+    for app in CMS_APPLICATIONS:
+        _add_pool(app)
+    for c in (candidates or search_catalog_candidates(query, limit=25)):
+        _add_pool(c)
+    for item in CMS_LIVE_ITEMS[:40]:
+        if len(pool) >= 65:
+            break
+        _add_pool(item)
+
+    if not pool:
+        return None
+
+    catalog_lines = []
+    for idx, item in enumerate(pool, 1):
+        kind = "APP" if item.get('is_cms_app') else item.get('category', 'Resource')
+        desc = (item.get('description') or '')[:120]
+        catalog_lines.append(f"{idx}. [{kind}] {item['title']} | {desc} | URL: {item['url']}")
+
+    prompt = (
+        "You are the AI assistant for Adhiparasakthi Hospitals (APH) Intranet Portal.\n"
+        "A staff member searched for something in natural language (possibly with typos or informal phrasing).\n"
+        "Match their intent to the MOST relevant application(s), form(s), or document(s) ONLY from the verified list below.\n"
+        "Do NOT invent or modify any URL. If nothing in the list is relevant, set found=false.\n\n"
+        "VERIFIED PORTAL & CMS ITEMS:\n"
+        + "\n".join(catalog_lines)
+        + f"\n\nUSER QUERY: {query}\n\n"
+        'Respond ONLY with valid JSON: {"found": true/false, "answer": "Short helpful response including the exact URL", "matched_urls": ["exact URL from list"], "is_app": true/false}'
+    )
+
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.1,
+            "maxOutputTokens": 350,
+            "responseMimeType": "application/json"
+        }
+    }
+
+    for model in ['gemini-2.5-flash-lite', 'gemini-flash-latest']:
+        req_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            req_url,
+            data=json.dumps(payload).encode('utf-8'),
+            headers={'Content-Type': 'application/json'}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                rdata = json.loads(resp.read().decode('utf-8'))
+                raw_text = rdata['candidates'][0]['content']['parts'][0]['text'].strip()
+                if raw_text.startswith('```'):
+                    raw_text = re.sub(r'^```(?:json)?\s*|\s*```$', '', raw_text, flags=re.IGNORECASE).strip()
+                parsed = json.loads(raw_text)
+                if not parsed.get('found'):
+                    return None
+                matched_urls = parsed.get('matched_urls') or []
+                verified_links = []
+                is_app_flag = bool(parsed.get('is_app'))
+                for mu in matched_urls[:4]:
+                    mu_s = str(mu).strip()
+                    item = URL_MAP.get(mu_s) or URL_MAP.get(urllib.parse.unquote(mu_s))
+                    if item:
+                        if item.get('is_cms_app') or item['url'] in PORTAL_APP_URLS:
+                            is_app_flag = True
+                        verified_links.append({
+                            "title": item['title'],
+                            "url": item['url'],
+                            "category": item.get('category', 'Portal Resource'),
+                            "badge": item.get('badge', 'Application' if is_app_flag else 'Document')
+                        })
+                if not verified_links:
+                    return None
+                top_link = verified_links[0]
+                answer_text = (parsed.get('answer') or '').strip() or (
+                    f"Use **{top_link['title']}** ({top_link['category']}): {top_link['url']}"
+                )
+                return {
+                    "answer": answer_text,
+                    "links": verified_links,
+                    "suggestions": [l['title'] for l in verified_links[:3]],
+                    "auto_open": bool(is_app_flag or top_link['url'].lower().endswith('.pdf')),
+                    "auto_open_url": top_link['url'] if (is_app_flag or top_link['url'].lower().endswith('.pdf')) else None,
+                    "auto_open_title": top_link['title'] if (is_app_flag or top_link['url'].lower().endswith('.pdf')) else None,
+                    "is_app": is_app_flag,
+                    "grounding_status": "GEMINI_CMS_CATALOG"
+                }
+        except Exception:
+            continue
+
+    return None
+
+
 def execute_search_pipeline(query: str, verified_role: str = ACCESS_PUBLIC) -> Dict[str, Any]:
     """
     Unified multi-stage search pipeline for APH SmartSearch AI (Phase 3.4):
@@ -4459,6 +4887,12 @@ def execute_search_pipeline(query: str, verified_role: str = ACCESS_PUBLIC) -> D
 
     if registered and not should_route_to_knowledge_retrieval(query, intent, registered):
         return tag_app_auto_open(build_canonical_response_for_resource(query, registered, intent), registered, intent)
+
+    # 0e. Live CMS Applications & Action Forms Resolution (instant awareness of CMS uploads/edits)
+    if not registered:
+        cms_live_res = resolve_cms_live_match(query)
+        if cms_live_res:
+            return cms_live_res
 
     # 1. Telephony and Department Intercom Directory Lookups resolve deterministically
     if (matched_dept or is_telephony_query(query)) and not should_route_to_knowledge_retrieval(query, intent, registered):
@@ -5671,6 +6105,9 @@ def generate_catalog_fallback_result(query, candidates=None):
         }
 
     if not candidates:
+        gemini_cms_res = resolve_with_gemini_cms_catalog(query, candidates=[])
+        if gemini_cms_res:
+            return gemini_cms_res
         return {
             "answer": f"No direct hospital document or application matched '{query}'. Please check the Forms vault or Intercom directory.",
             "links": [
@@ -5678,7 +6115,11 @@ def generate_catalog_fallback_result(query, candidates=None):
                 {"title": "Clinical & Common Forms", "url": "./commonforms.html", "category": "Forms Vault", "badge": "Hub"},
                 {"title": "Hospital Intercom Directory", "url": "./intercom.html", "category": "Telephony", "badge": "Directory"}
             ],
-            "suggestions": ["Informed Consent Form", "ICU Checklist", "Emergency Telephony"]
+            "suggestions": ["Informed Consent Form", "ICU Checklist", "Emergency Telephony"],
+            "auto_open": False,
+            "auto_open_url": None,
+            "auto_open_title": None,
+            "is_app": False
         }
 
     top_item = candidates[0]
@@ -5822,10 +6263,17 @@ def generate_catalog_fallback_result(query, candidates=None):
         suggestions = ["PruWorks HRMS Staff Login", "Teaching & Non-Teaching Forms", "Human Resources Manual 2025"]
 
     elif is_tamil:
+        gemini_cms_res = resolve_with_gemini_cms_catalog(query, candidates=candidates)
+        if gemini_cms_res:
+            return gemini_cms_res
         answer = f"'{query}' தொடர்பான அதிகாரப்பூர்வ மருத்துவ ஆவணங்கள் மற்றும் பயன்பாடுகள்: முதன்மை பரிந்துரை: **{top_item['title']}** ({top_item['description']}). கீழே உள்ள இணைப்பை கிளிக் செய்து திறக்கவும்."
         suggestions = [f"{top_item['title']}", "Hospital Forms Vault", "Clinical SOPs"]
 
     else:
+        if len(query.split()) >= 3 or any(k in q_lower for k in ['need', 'want', 'raise', 'report', 'submit', 'apply', 'where', 'how', 'url', 'link']):
+            gemini_cms_res = resolve_with_gemini_cms_catalog(query, candidates=candidates)
+            if gemini_cms_res:
+                return gemini_cms_res
         answer = f"Here are the verified hospital resources and official documents for '{query}'. Primary recommendation: **{top_item['title']}** ({top_item['description']}). Access the official file or portal via the links below."
         clean_sug_query = re.sub(r'\b(details|detail|forms|form|pdf|portal|available|what|is|for)\b', '', query, flags=re.I).strip()
         clean_sug_query = re.sub(r'\s+', ' ', clean_sug_query)
@@ -6468,7 +6916,10 @@ class APHPortalRequestHandler(SimpleHTTPRequestHandler):
                 base_name, ext = os.path.splitext(raw_filename)
                 ext = ext.lower()
                 if ext not in CMS_UPLOAD_ALLOWED_EXTS:
-                    self.send_json_response(400, {'error': f'Unsupported file type "{ext}". Allowed: PDF, DOC, DOCX, XLS, XLSX.'})
+                    self.send_json_response(400, {'error': f'Unsupported file type "{ext}". Allowed: PDF, DOC, DOCX, XLS, XLSX, PNG, JPG, WEBP, GIF.'})
+                    return
+                if ext in CMS_UPLOAD_IMAGE_EXTS and not _image_signature_ok(ext, raw_bytes):
+                    self.send_json_response(400, {'error': f'File content does not match a valid {ext.lstrip(".").upper()} image.'})
                     return
                 if ext == '.pdf' and not raw_bytes[:1024].lstrip().startswith(b'%PDF-'):
                     self.send_json_response(400, {'error': 'Invalid PDF file signature.'})
@@ -6543,9 +6994,10 @@ class APHPortalRequestHandler(SimpleHTTPRequestHandler):
                     os.fsync(f.fileno())
                 os.replace(temp_file, target_file)
 
-                # Refresh catalog index when document collections change
-                if cms_type != 'announcements':
-                    _refresh_portal_catalog_async()
+                # Immediately reload in-memory catalog & CMS live items for instant AI/search awareness
+                load_catalog()
+                # Also rebuild data/portal_catalog.json on disk in background
+                _refresh_portal_catalog_async()
 
                 self.send_json_response(200, {
                     'status': 'success',
