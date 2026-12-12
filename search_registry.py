@@ -124,7 +124,8 @@ RESOURCE_REGISTRY = {
         "aliases": [
             "mhc", "open mhc", "master health", "master health checkup", "health checkup", "ai health",
             "mhc app", "mhc application", "mhc software", "mhc website", "master health app", "master health checkup app", "ai health app",
-            "ai health assessment", "healthcheck app", "மாஸ்டர் ஹெல்த் செக்கப்", "ஹெல்த் செக்கப்"
+            "ai health assessment", "healthcheck app", "book health package", "book health packages", "health package booking",
+            "book health checkup", "book mhc", "மாஸ்டர் ஹெல்த் செக்கப்", "ஹெல்த் செக்கப்"
         ],
         "negative_aliases": []
     },
@@ -226,7 +227,8 @@ RESOURCE_REGISTRY = {
         "aliases": [
             "clinical checklist", "clinical checklist app", "clinical checklist application", "clinical checklist software",
             "checklist app", "checklist application", "checklist software", "patient safety rounds", "surgery checklist",
-            "clinical audit app", "audit app"
+            "clinical audit app", "audit app", "checklist", "checklists", "checklits",
+            "give checklist", "give checklists", "give checklits", "fill checklist", "submit checklist"
         ],
         "negative_aliases": ["non clinical", "gencl"]
     },
@@ -1424,7 +1426,7 @@ RESOURCE_REGISTRY = {
             "inpatient packages", "outpatient discount package",
             "சிகிச்சை தொகுப்பு", "ஹெல்த் பேக்கேஜ்", "பேக்கேஜ் கட்டணம்", "பஞ்சாயத்து தள்ளுபடி"
         ],
-        "negative_aliases": ["intercom", "phone", "extension"]
+        "negative_aliases": ["intercom", "phone", "extension", "book", "booking", "schedule", "appointment"]
     },
     "DOC_TARIFF_LAB": {
         "id": "DOC_TARIFF_LAB",
@@ -1473,7 +1475,7 @@ RESOURCE_REGISTRY = {
             "physiotherapy rates", "rehabilitation charges",
             "பிசியோதெரபி கட்டணம்", "உடற்பயிற்சி சிகிச்சை கட்டணம்"
         ],
-        "negative_aliases": ["intercom", "phone", "extension"]
+        "negative_aliases": ["intercom", "phone", "extension", "book", "booking", "schedule", "appointment"]
     },
     "DOC_TARIFF_OT_SURGERY": {
         "id": "DOC_TARIFF_OT_SURGERY",
@@ -1523,7 +1525,7 @@ RESOURCE_REGISTRY = {
             "dental tariff", "ent charges", "casualty charges tariff", "other dept tariff",
             "இதர கட்டணங்கள்", "பிற துறை கட்டணங்கள்"
         ],
-        "negative_aliases": ["intercom", "phone", "extension"]
+        "negative_aliases": ["intercom", "phone", "extension", "book", "booking", "schedule", "appointment"]
     },
     "CARD_PHARMACY_STOCK": {
         "id": "CARD_PHARMACY_STOCK",
@@ -1618,7 +1620,7 @@ RESOURCE_REGISTRY = {
             "hospital formulary 2025", "hospital formulary", "formulary 2025", "drug formulary 2025", "aph formulary",
             "மருந்து கையேடு 2025", "மருந்தியல் கையேடு 2025"
         ],
-        "negative_aliases": ["intercom", "phone", "extension"]
+        "negative_aliases": ["intercom", "phone", "extension", "book", "booking", "schedule", "appointment"]
     },
     "DOC_FREE_DRUG_LIST_NMC": {
         "id": "DOC_FREE_DRUG_LIST_NMC",
@@ -1634,7 +1636,7 @@ RESOURCE_REGISTRY = {
             "pharmacy updated 11.05.26", "free drugs nmc",
             "இலவச மருந்து பட்டியல்", "என்எம்சி இலவச மருந்துகள்", "இலவச மருந்துகள்"
         ],
-        "negative_aliases": ["intercom", "phone", "extension"]
+        "negative_aliases": ["intercom", "phone", "extension", "book", "booking", "schedule", "appointment"]
     },
     "CARD_GENERAL_STORE": {
         "id": "CARD_GENERAL_STORE",
@@ -2766,8 +2768,19 @@ def resolve_exact_registered_resource(query, intent):
     ])) and not any(k in q_norm for k in ["mom", "moms", "minutes", "committee", "commitee", "comitee"]):
         return RESOURCE_REGISTRY["APP_MRD"]
 
-    if "mhc" in tokens or any(k in q_norm for k in ["master health", "மாஸ்டர் ஹெல்த் செக்கப்"]):
+    if (
+        "mhc" in tokens or
+        any(k in q_norm for k in ["master health", "மாஸ்டர் ஹெல்த் செக்கப்"]) or
+        (any(k in q_norm for k in ["book", "booking", "schedule", "appointment", "register"]) and any(k in q_norm for k in ["health package", "health packages", "health checkup", "health check"]))
+    ):
         return RESOURCE_REGISTRY["APP_MHC"]
+
+    if any(k in q_norm for k in ["give checklist", "give checklists", "give checklits", "fill checklist", "submit checklist", "checklist app", "checklists app"]) or (
+        bool({"checklist", "checklists", "checklits"} & tokens) and not any(k in q_norm for k in ["icu", "casesheet", "case sheet", "shifting", "ward", "nabh", "surgery", "surgical"])
+    ):
+        if any(k in q_norm for k in ["non clinical", "non-clinical", "gencl", "housekeeping", "sanitation"]):
+            return RESOURCE_REGISTRY["APP_NON_CLINICAL_CHECKLIST"]
+        return RESOURCE_REGISTRY["APP_CLINICAL_CHECKLIST"]
 
     if "lineloom" in tokens or any(k in q_norm for k in ["opd token", "opd queue display", "opd token machine", "token machine"]):
         return RESOURCE_REGISTRY["APP_LINELOOM"]

@@ -28,6 +28,18 @@
       color: #0F172A;
       -webkit-font-smoothing: antialiased;
     }
+
+    /* Portal accent theme: dropdowns, scrollbars, selection & focus */
+    html { accent-color: #2563EB; scrollbar-color: #93C5FD #EFF6FF; scrollbar-width: thin; }
+    ::selection { background: #2563EB; color: #ffffff; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: #EFF6FF; }
+    ::-webkit-scrollbar-thumb { background: #93C5FD; border-radius: 6px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2563EB; }
+    select option:checked, select option:hover { background: linear-gradient(#2563EB, #2563EB); color: #ffffff; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #2563EB; outline-offset: 2px;
+    }
   </style>
 </head>
 <body>

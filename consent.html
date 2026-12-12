@@ -20,6 +20,18 @@
       0%, 100% { transform: scale(1); }
       50% { transform: scale(1.015); }
     }
+
+    /* Portal accent theme: dropdowns, scrollbars, selection & focus */
+    html { accent-color: #2563EB; scrollbar-color: #93C5FD #EFF6FF; scrollbar-width: thin; }
+    ::selection { background: #2563EB; color: #ffffff; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: #EFF6FF; }
+    ::-webkit-scrollbar-thumb { background: #93C5FD; border-radius: 6px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2563EB; }
+    select option:checked, select option:hover { background: linear-gradient(#2563EB, #2563EB); color: #ffffff; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #2563EB; outline-offset: 2px;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-['Plus_Jakarta_Sans',sans-serif] min-h-screen flex flex-col">
@@ -54,7 +66,7 @@
             type="text"
             id="consent-search"
             oninput="filterConsentCards(this.value)"
-            placeholder="Search consent forms (e.g. 'surgery', 'paediatric', 'DAMA', 'blood transfusion')..."
+            placeholder="Search consent forms…"
             class="w-full pl-11 pr-10 py-3.5 bg-slate-900/90 border border-slate-700 rounded-2xl text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-lg"
           />
           <div class="absolute left-3.5 text-slate-400 pointer-events-none">

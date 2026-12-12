@@ -219,7 +219,7 @@ try:
 except Exception as e:
     print(f"Error loading applications.json: {e}")
 
-# 7c. CMS-Managed Announcements with Links (data/announcements.json)
+# 7c. CMS-Managed Announcements (data/announcements.json)
 try:
     ann_path = os.path.join(DATA_DIR, 'announcements.json')
     if os.path.exists(ann_path):
@@ -229,16 +229,17 @@ try:
                 for item in ann_items:
                     if not isinstance(item, dict) or item.get('active') is False:
                         continue
-                    ann_title = (item.get('title') or item.get('text') or '').strip()
-                    ann_url = (item.get('url') or item.get('link') or '').strip()
-                    if not ann_title or not ann_url:
+                    ann_title = (item.get('message') or item.get('title') or item.get('text') or '').strip()
+                    ann_url = (item.get('linkUrl') or item.get('url') or item.get('link') or './index.html').strip()
+                    if not ann_title:
                         continue
+                    ann_desc = ' '.join(p for p in [ann_title, item.get('linkText', ''), item.get('badge', ''), item.get('severity', '')] if p)
                     add_entry(
                         title=ann_title,
                         url=ann_url,
                         category="Announcements",
-                        description=item.get('text') or ann_title,
-                        badge="Notice",
+                        description=ann_desc,
+                        badge=(item.get('badge') or 'Notice').strip(),
                         hub_page="./index.html"
                     )
 except Exception as e:

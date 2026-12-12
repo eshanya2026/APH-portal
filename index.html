@@ -148,40 +148,93 @@
       box-shadow: 0 4px 14px rgba(13, 148, 136, 0.35) !important;
     }
 
-    /* Forms active list scrollbar */
+    /* ========================================================================= */
+    /* THEME ACCENT SYSTEM (blue #2563EB)                                       */
+    /* Applies the portal accent to native controls, dropdowns & scrollbars.    */
+    /* ========================================================================= */
+    html {
+      accent-color: #2563eb;
+      scrollbar-color: #93c5fd #eff6ff;
+      scrollbar-width: thin;
+    }
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="range"],
+    progress,
+    select {
+      accent-color: #2563eb;
+    }
+    ::selection {
+      background-color: #2563eb;
+      color: #ffffff;
+    }
+
+    /* Themed dropdowns */
+    select.theme-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%232563EB'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.85rem center;
+      background-size: 1rem 1rem;
+      padding-right: 2.5rem !important;
+      cursor: pointer;
+    }
+    select option {
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+    select option:checked,
+    select option:hover {
+      background: linear-gradient(#2563eb, #2563eb);
+      color: #ffffff;
+    }
+
+    /* Theme focus ring for keyboard users */
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+    }
+
+    /* Forms active list scrollbar (accent themed) */
     .custom-forms-scrollbar {
       scrollbar-width: thin;
-      scrollbar-color: #94a3b8 #f1f5f9;
+      scrollbar-color: #93c5fd #eff6ff;
     }
     .custom-forms-scrollbar::-webkit-scrollbar {
       width: 6px;
     }
     .custom-forms-scrollbar::-webkit-scrollbar-track {
-      background: #f8fafc;
+      background: #eff6ff;
       border-radius: 9999px;
     }
     .custom-forms-scrollbar::-webkit-scrollbar-thumb {
-      background: #94a3b8;
+      background: #93c5fd;
       border-radius: 9999px;
     }
     .custom-forms-scrollbar::-webkit-scrollbar-thumb:hover {
-      background: #64748b;
+      background: #2563eb;
     }
 
-    /* Custom scrollbar */
+    /* Custom scrollbar (accent themed) */
     ::-webkit-scrollbar {
       width: 8px;
       height: 8px;
     }
     ::-webkit-scrollbar-track {
-      background: #f1f5f9;
+      background: #eff6ff;
     }
     ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
+      background: #93c5fd;
       border-radius: 4px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
+      background: #2563eb;
     }
 
     /* Glassmorphism helpers with enterprise hover */
@@ -239,6 +292,43 @@
     /* Expand ONLY when toggled open by clicking the quick button */
     #quick-shortcuts-dock.is-open {
       transform: translateY(-50%) translateX(0);
+    }
+
+    /* On phones the centred handle would cover the hero search & AI button,
+       so dock it to the bottom-right instead. */
+    @media (max-width: 1023px) {
+      #quick-shortcuts-dock {
+        top: auto;
+        bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+        transform: translateY(0) translateX(100%);
+      }
+      #quick-shortcuts-dock.is-open {
+        transform: translateY(0) translateX(0);
+      }
+      /* Compact floating button instead of the tall pull-tab */
+      #quick-shortcuts-dock .dock-handle {
+        top: auto;
+        bottom: 0.75rem;
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        border-radius: 9999px;
+        border-right-width: 1px;
+        transform: translateX(-100%);
+      }
+      #quick-shortcuts-dock .dock-status,
+      #quick-shortcuts-dock .dock-label {
+        display: none;
+      }
+      #quick-shortcuts-dock .dock-chevron {
+        margin: 0;
+        width: 20px;
+        height: 20px;
+      }
+      /* Keep the back-to-top control clear of the dock button */
+      #back-to-top-btn {
+        bottom: 5.5rem;
+      }
     }
 
     /* Rotate chevron arrow when dock is open to point right */
@@ -387,14 +477,8 @@
         display: inline-flex;
       }
     }
-    @media (prefers-reduced-motion: reduce) {
-      .marquee-track {
-        animation: none !important;
-        transform: none !important;
-        overflow-x: auto;
-      }
-    }
   </style>
+<script src="emergency_search.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased selection:bg-blue-600 selection:text-white overflow-x-hidden w-full">
 
@@ -534,7 +618,7 @@
   </nav>
 
   <!-- Reserved Height Spacer for Fixed Header -->
-  <div id="header-spacer" class="h-[100px] sm:h-[124px] w-full shrink-0 transition-all duration-300" aria-hidden="true"></div>
+  <div id="header-spacer" class="h-[107px] sm:h-[131px] w-full shrink-0 transition-all duration-300" aria-hidden="true"></div>
 
   <!-- ========================================================================= -->
   <!-- ========================================================================= -->
@@ -722,7 +806,7 @@
         <div class="flex flex-col flex-1 p-5">
           <div class="text-[10px] font-extrabold tracking-wider uppercase text-[#059669]">Laboratory</div>
           <h3 class="text-base font-bold text-[#0F172A] leading-snug mt-1">Pathology Barcode App</h3>
-          <div class="flex items-center justify-between gap-3 mt-3">
+          <div class="flex items-center justify-between gap-3 mt-auto pt-3">
             <span class="text-xs font-medium text-[#64748B]">v2.4.4</span>
             <span class="text-xs font-bold text-[#2563EB] group-hover:underline whitespace-nowrap">Open Module →</span>
           </div>
@@ -736,7 +820,7 @@
         <div class="flex flex-col flex-1 p-5">
           <div class="text-[10px] font-extrabold tracking-wider uppercase text-[#0284C7]">Community Health</div>
           <h3 class="text-base font-bold text-[#0F172A] leading-snug mt-1">Eye Camp-25</h3>
-          <div class="flex items-center justify-between gap-3 mt-3">
+          <div class="flex items-center justify-between gap-3 mt-auto pt-3">
             <span class="text-xs font-medium text-[#64748B]">Outreach &amp; screening</span>
             <span class="text-xs font-bold text-[#2563EB] group-hover:underline whitespace-nowrap">Open Module →</span>
           </div>
@@ -750,7 +834,7 @@
         <div class="flex flex-col flex-1 p-5">
           <div class="text-[10px] font-extrabold tracking-wider uppercase text-[#4F46E5]">Clinical Care</div>
           <h3 class="text-base font-bold text-[#0F172A] leading-snug mt-1">Counselling &amp; ICU App</h3>
-          <div class="flex items-center justify-between gap-3 mt-3">
+          <div class="flex items-center justify-between gap-3 mt-auto pt-3">
             <span class="text-xs font-medium text-[#64748B]">Encrypted Log Storage</span>
             <span class="text-xs font-bold text-[#2563EB] group-hover:underline whitespace-nowrap">Open Module →</span>
           </div>
@@ -764,7 +848,7 @@
         <div class="flex flex-col flex-1 p-5">
           <div class="text-[10px] font-extrabold tracking-wider uppercase text-[#D97706]">OP Flow</div>
           <h3 class="text-base font-bold text-[#0F172A] leading-snug mt-1">LineLoom Token Engine</h3>
-          <div class="flex items-center justify-between gap-3 mt-3">
+          <div class="flex items-center justify-between gap-3 mt-auto pt-3">
             <span class="text-xs font-medium text-[#64748B]">OPD Live Stream</span>
             <span class="text-xs font-bold text-[#2563EB] group-hover:underline whitespace-nowrap">Open Module →</span>
           </div>
@@ -774,12 +858,12 @@
       <a id="card-mapims-ai-health" href="https://mh.mapims.edu.in/" target="_blank" rel="noopener noreferrer" class="inhouse-card group flex flex-col bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-sm relative">
         <span class="absolute top-3 right-3 z-10 text-[9px] font-extrabold uppercase tracking-wider text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-1.5 py-0.5 rounded">AI / MHC</span>
         <div class="h-36 bg-white flex items-center justify-center p-4 border-b border-slate-100">
-          <img src="assets/images/inhouse_mapims_ai.png" alt="MAPIMS AI Health Assessment (Master Health Checkup / MHC)" class="h-28 w-auto max-w-full object-contain" />
+          <img src="assets/images/inhouse_mapims_ai.png" alt="Master Health Checkup" class="h-28 w-auto max-w-full object-contain" />
         </div>
         <div class="flex flex-col flex-1 p-5">
           <div class="text-[10px] font-extrabold tracking-wider uppercase text-[#2563EB]">Diagnostic Support &amp; MHC</div>
-          <h3 class="text-base font-bold text-[#0F172A] leading-snug mt-1">MAPIMS AI Health Assessment (Master Health Checkup / MHC)</h3>
-          <div class="flex items-center justify-between gap-3 mt-3">
+          <h3 class="text-base font-bold text-[#0F172A] leading-snug mt-1">Master Health Checkup</h3>
+          <div class="flex items-center justify-between gap-3 mt-auto pt-3">
             <span class="text-xs font-medium text-[#64748B]">MHC Model v4.1</span>
             <span class="text-xs font-bold text-[#2563EB] group-hover:underline whitespace-nowrap">Open Module →</span>
           </div>
@@ -793,7 +877,7 @@
         <div class="flex flex-col flex-1 p-5">
           <div class="text-[10px] font-extrabold tracking-wider uppercase text-[#E11D48]">Quality &amp; NABH</div>
           <h3 class="text-base font-bold text-[#0F172A] leading-snug mt-1">Checklist &amp; Audit App</h3>
-          <div class="flex items-center justify-between gap-3 mt-3">
+          <div class="flex items-center justify-between gap-3 mt-auto pt-3">
             <span class="text-xs font-medium text-[#64748B]">Daily Compliance Audit</span>
             <span class="text-xs font-bold text-[#2563EB] group-hover:underline whitespace-nowrap">Open Module →</span>
           </div>
@@ -1443,15 +1527,15 @@
         <div id="forms-active-panel" class="bg-white rounded-3xl border border-[#E6EAF0] border-t-4 border-t-blue-600 p-5 sm:p-7 shadow-sm lg:sticky lg:top-24 transition-all">
           
           <!-- Active Header Row -->
-          <div class="flex items-center justify-between gap-3 mb-4">
-            <div class="flex items-center gap-3">
+          <div class="flex items-center justify-between gap-3 mb-4 flex-wrap sm:flex-nowrap">
+            <div class="flex items-center gap-3 min-w-0">
               <div id="active-cat-icon-container" class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0 transition-all shadow-md shadow-blue-500/25">
                 <svg id="active-cat-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                 </svg>
               </div>
               <div>
-                <span id="active-cat-badge" class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/60">
+                <span id="active-cat-badge" class="inline-block whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/60">
                   Medicolegal Protocols
                 </span>
                 <h3 id="active-cat-title" class="text-lg sm:text-xl font-bold text-[#0F172A] mt-0.5">
@@ -1459,7 +1543,7 @@
                 </h3>
               </div>
             </div>
-            <span id="active-cat-count-badge" class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200/50 shrink-0">
+            <span id="active-cat-count-badge" class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200/50 shrink-0 whitespace-nowrap">
               6 Forms Available
             </span>
           </div>
@@ -1486,7 +1570,7 @@
           </div>
 
           <!-- Scrollable List of PDFs (Generous height for scrolling all forms smoothly without Explore All button) -->
-          <div id="forms-active-items-list" class="divide-y divide-[#E6EAF0] max-h-[300px] sm:max-h-[310px] overflow-y-auto pr-1.5 custom-forms-scrollbar" style="scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9;">
+          <div id="forms-active-items-list" class="divide-y divide-[#E6EAF0] max-h-[300px] sm:max-h-[310px] overflow-y-auto pr-1.5 custom-forms-scrollbar" style="scrollbar-width: thin; scrollbar-color: #93c5fd #eff6ff;">
             <!-- Populated dynamically via JS -->
           </div>
 
@@ -1770,7 +1854,7 @@
       <form onsubmit="handleTicketSubmit(event)" class="space-y-4 text-xs sm:text-sm">
         <div>
           <label class="block font-bold text-slate-700 mb-1">Issue Category</label>
-          <select id="ticket-cat" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+          <select id="ticket-cat" class="theme-select w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors">
             <option value="HIS Software / Billing Bug">HIS Software / Billing Bug</option>
             <option value="Network / Workstation Connectivity">Network / Workstation Connectivity</option>
             <option value="PACS / Radiology Imaging System">PACS / Radiology Imaging System</option>
@@ -1988,7 +2072,7 @@
     <button id="dock-toggle-btn" type="button" aria-label="Toggle Quick Access Shortcuts" aria-expanded="false" title="Click to open shortcuts" 
             class="dock-handle flex flex-col items-center justify-center py-5 px-2.5 sm:px-3 rounded-l-2xl bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border border-r-0 border-slate-200/90 dark:border-slate-700/90 shadow-xl hover:bg-blue-50 hover:text-blue-600 transition-all duration-200 cursor-pointer focus:outline-none select-none">
       <!-- Live Status Indicator Dot -->
-      <span class="relative flex h-2.5 w-2.5 mb-2 pointer-events-none">
+      <span class="dock-status relative flex h-2.5 w-2.5 mb-2 pointer-events-none">
         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
         <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
       </span>
@@ -1997,7 +2081,7 @@
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
       </svg>
       <!-- Vertical Label -->
-      <span class="text-[10px] font-extrabold tracking-[0.22em] uppercase text-slate-500 dark:text-slate-400 my-1 select-none [writing-mode:vertical-rl] rotate-180 pointer-events-none">Quick</span>
+      <span class="dock-label text-[10px] font-extrabold tracking-[0.22em] uppercase text-slate-500 dark:text-slate-400 my-1 select-none [writing-mode:vertical-rl] rotate-180 pointer-events-none">Quick</span>
     </button>
 
     <!-- Main Shortcuts Glass Dock Panel: Spacious, organized 2-column layout (Non-congested) -->
@@ -2535,7 +2619,7 @@
       container.innerHTML = items.map(item => `
         <div class="py-2.5 px-2.5 hover:bg-slate-50 transition-colors rounded-xl flex items-center justify-between gap-3 group">
           <div class="min-w-0 pr-2">
-            <div class="text-xs sm:text-sm font-semibold text-[#0F172A] group-hover:text-blue-600 truncate">
+            <div class="text-xs sm:text-sm font-semibold text-[#0F172A] group-hover:text-blue-600 leading-snug line-clamp-2">
               ${escapeHtml(item.name || item.title)}
             </div>
           </div>
@@ -2602,7 +2686,7 @@
           resultsDropdown.innerHTML = matches.map(item => `
             <div onclick="selectFormsCategory('${item.category}'); const d = document.getElementById('forms-search-results'); if (d) d.classList.add('hidden');" class="p-3 sm:p-3.5 hover:bg-slate-50 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer group">
               <div class="min-w-0">
-                <div class="text-xs sm:text-sm font-semibold text-[#0F172A] group-hover:text-blue-600 truncate">${escapeHtml(item.title)}</div>
+                <div class="text-xs sm:text-sm font-semibold text-[#0F172A] group-hover:text-blue-600 leading-snug line-clamp-2">${escapeHtml(item.title)}</div>
                 <div class="flex items-center gap-2 mt-0.5">
                   <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
                     item.color === 'blue' ? 'bg-blue-50 text-blue-700 border border-blue-200/60' :
@@ -4135,6 +4219,7 @@
         match: function(q) {
           const ql = q.toLowerCase().trim();
           if (/\bmhc\b/i.test(ql)) return true;
+          if (/\b(book|booking|schedule|appointment|register)\b.*\b(health\s*packages?|health\s*checkup|mhc)\b/i.test(ql)) return true;
           if (/\b(master\s*health|master\s*health\s*checkup|master\s*health\s*check|health\s*check\s*app|health\s*checkup\s*app|health\s*checkup|health\s*check|healthcheck)\b/i.test(ql)) return true;
           if (/\b(mapims\s*ai|ai\s*health|ai\s*assessment|ai\s*checkup|tele-?consultation|ai\s*doctor|health\s*assessment\s*ai)\b/i.test(ql)) return true;
           if (/(மாஸ்டர்\s*ஹெல்த்|ஹெல்த்\s*செக்கப்|ஹெல்த்\s*செக்|ஏஐ\s*ஹெல்த்|ஆரோக்கிய\s*மதிப்பீடு)/.test(ql)) return true;
@@ -4320,6 +4405,7 @@
         badge: 'Tariff PDF',
         match: function(q) {
           const ql = q.toLowerCase().trim();
+          if (/\b(book|booking|schedule|appointment|register)\b/i.test(ql)) return false;
           if (/\b(special\s*packages?|admission\s*packages?|health\s*packages?|panchayat\s*discount|treatment\s*packages?|சிகிச்சை\s*தொகுப்பு|பேக்கேஜ்\s*கட்டணம்)\b/i.test(ql)) return true;
           return false;
         }
@@ -5745,7 +5831,7 @@
     }
 
     function detectDirectDocumentAction(rawQuery) {
-      if (!rawQuery) return null;
+      if (!rawQuery || EmergencySearch.topic(rawQuery)) return null;
       const q = rawQuery.trim();
 
       // Guard: If query has telephony or intercom intent, never trigger direct application/document auto-launch!
@@ -6560,23 +6646,8 @@
         return;
       }
 
-      // 2. Check if query targets on-page sections (e.g. "where is common form", "where is it form his", "where is his")
-      const matches = findMatchingDestinations(term);
-      if (matches.length > 0) {
-        const primaryDest = matches[0];
-        let toastMsg = `📍 Scrolled to ${primaryDest.title} for easy access!`;
-        if (matches.length > 1) {
-          toastMsg = `📍 Scrolled to ${primaryDest.title}! (${matches[1].title} also available)`;
-        }
-        navigateToPageSection(
-          primaryDest.sectionId,
-          primaryDest.categoryTab,
-          primaryDest.highlightId,
-          toastMsg
-        );
-        return;
-      }
-
+      // Always run AI search first so the answer appears at the top;
+      // on-page section Jump/Scroll options are rendered below the AI answer.
       executeAiSearch(term);
     }
 
@@ -6633,7 +6704,13 @@
 
       // 2. Client fallback to local smart index if backend unavailable
       if (!aiResult || aiResult.error) {
-        aiResult = localSmartFallback(query);
+        const code = EmergencySearch.topic(query);
+        if (code) {
+          const rules = await fetch('data/emergency_codes.json').then(res => res.json()).catch(() => ({}));
+          aiResult = EmergencySearch.search(code, searchIndex, rules);
+        } else {
+          aiResult = localSmartFallback(query);
+        }
       }
 
       // Auto-open application or form if recognized by backend/fallback and not already opened
@@ -6651,10 +6728,7 @@
         );
 
         if (isCurrentPageAnchor) {
-          const sectionId = autoUrl.slice(hashIdx + 1);
-          if (sectionId) {
-            navigateToPageSection(sectionId, null, sectionId, `📍 Navigated to "${autoTitle}"!`);
-          }
+          // Do not auto-scroll away from the AI answer; Jump button is shown below the answer.
         } else if (aiResult.is_app || (autoUrl && autoUrl.toLowerCase().endsWith('.pdf'))) {
           try {
             window.open(autoUrl, '_blank');
@@ -7408,11 +7482,34 @@
 
     function formatMarkdownText(text) {
       if (!text) return '';
-      let safe = escapeHtml(text);
-      safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong class="text-blue-300 font-bold">$1</strong>');
-      safe = safe.replace(/^[*-]\s+(.+)$/gm, '<li class="ml-4 list-disc text-slate-300">$1</li>');
-      safe = safe.replace(/\n/g, '<br/>');
-      return safe;
+      const inline = value => escapeHtml(value).replace(/\*\*(.+?)\*\*/g, '<strong class="text-blue-300 font-bold">$1</strong>');
+      const blocks = [];
+      let items = [];
+      function finishList() {
+        if (items.length) blocks.push('<ul class="list-disc pl-5 space-y-1">' + items.join('') + '</ul>');
+        items = [];
+      }
+
+      for (const rawLine of text.split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (line.startsWith('> ')) {
+          finishList();
+          // Indexed PDFs can flatten several bullet points into one quoted line.
+          const parts = line.slice(2).split(/(?:[•●▪\uF0B7]|(?:≡|Ξ)(?=\s*\p{Lu}\p{Ll}))/u);
+          const lead = parts.shift().trim();
+          const bullets = parts.map(part => part.trim()).filter(Boolean);
+          const leadHtml = lead && !(bullets.length && /^(?:\.{3}|…)$/.test(lead)) ? '<p>' + inline(lead) + '</p>' : '';
+          const listHtml = bullets.length ? '<ul class="list-disc pl-5 space-y-1">' + bullets.map(item => '<li>' + inline(item) + '</li>').join('') + '</ul>' : '';
+          blocks.push('<blockquote class="border-l-2 border-blue-400/50 pl-3 space-y-2">' + leadHtml + listHtml + '</blockquote>');
+        } else if (/^[*-]\s+/.test(line)) {
+          items.push('<li>' + inline(line.slice(2).trim()) + '</li>');
+        } else {
+          finishList();
+          if (line) blocks.push('<p>' + inline(line) + '</p>');
+        }
+      }
+      finishList();
+      return blocks.join('');
     }
 
     function renderAiSearchResults(query, result, directAction = null) {
@@ -7423,26 +7520,34 @@
       const links = Array.isArray(result.links) ? result.links : [];
       const suggestions = Array.isArray(result.suggestions) ? result.suggestions : [];
 
-      // Check for Direct Document Action (e.g. "open his forms", "fill his form", "enaku his form enga")
+      // Check for Direct Document Action OR backend-detected Application (e.g. Ticketing, MHC, Checklists, CMS Apps)
       const matchedDirect = directAction || detectDirectDocumentAction(query);
+      const appFallbackBanner = (!matchedDirect && result.is_app && (result.auto_open_url || (links[0] && links[0].url))) ? {
+        title: result.auto_open_title || (links[0] && links[0].title) || 'Hospital Application',
+        url: result.auto_open_url || (links[0] && links[0].url),
+        category: (links[0] && links[0].category) || 'Hospital Application',
+        description: 'Open this application directly in a new tab',
+        badge: (links[0] && links[0].badge) || 'Application'
+      } : null;
+      const bannerTarget = matchedDirect || appFallbackBanner;
       let directBannerHtml = '';
-      if (matchedDirect) {
-        const u = matchedDirect.url || '';
+      if (bannerTarget) {
+        const u = bannerTarget.url || '';
         const isPdf = u.toLowerCase().endsWith('.pdf');
         const isAnchor = u.includes('#') && (
           u.startsWith('#') ||
           u.startsWith('./index.html#') ||
           u.startsWith('index.html#')
         );
-        const actionLabel = isAnchor ? 'View Section' : (isPdf ? 'Open PDF Again' : 'Launch App Again');
-        const badgeLabel = isAnchor ? 'Available on this Page' : 'Auto-Opened in New Tab';
-        const buttonHtml = isAnchor && matchedDirect.sectionId
-          ? `<button type="button" onclick="navigateToPageSection('${matchedDirect.sectionId}', null, '${matchedDirect.highlightId || matchedDirect.sectionId}', '📍 Switched to ${escapeHtml(matchedDirect.title)}!');"
+        const actionLabel = isAnchor ? 'View Section' : (isPdf ? 'Open PDF Again' : 'Open Application');
+        const badgeLabel = isAnchor ? 'Available on this Page' : (result.auto_open === false ? 'Recommended Application' : 'Auto-Opened in New Tab');
+        const buttonHtml = isAnchor && bannerTarget.sectionId
+          ? `<button type="button" onclick="navigateToPageSection('${bannerTarget.sectionId}', null, '${bannerTarget.highlightId || bannerTarget.sectionId}', '📍 Switched to ${escapeHtml(bannerTarget.title)}!');"
                class="px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-extrabold text-xs rounded-xl shadow-lg transition-all text-center shrink-0 flex items-center justify-center gap-1.5 cursor-pointer">
               <span>${actionLabel}</span>
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
             </button>`
-          : `<a href="${matchedDirect.url}" target="_blank" ${getLinkRel(matchedDirect.url)}
+          : `<a href="${bannerTarget.url}" target="_blank" ${getLinkRel(bannerTarget.url)}
                class="px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-extrabold text-xs rounded-xl shadow-lg transition-all text-center shrink-0 flex items-center justify-center gap-1.5 cursor-pointer">
               <span>${actionLabel}</span>
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
@@ -7458,10 +7563,10 @@
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
                     <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/50">${badgeLabel}</span>
-                    <span class="text-[11px] text-emerald-200 font-semibold">${escapeHtml(matchedDirect.category)}</span>
+                    <span class="text-[11px] text-emerald-200 font-semibold">${escapeHtml(bannerTarget.category)}</span>
                   </div>
-                  <h4 class="text-sm sm:text-base font-extrabold text-white mt-0.5 truncate">${escapeHtml(matchedDirect.title)}</h4>
-                  <p class="text-xs text-slate-300 truncate">${escapeHtml(matchedDirect.description)}</p>
+                  <h4 class="text-sm sm:text-base font-extrabold text-white mt-0.5 truncate">${escapeHtml(bannerTarget.title)}</h4>
+                  <p class="text-xs text-slate-300 truncate">${escapeHtml(bannerTarget.description)}</p>
                 </div>
               </div>
               ${buttonHtml}
@@ -7504,8 +7609,7 @@
 
       let html = `
         ${directBannerHtml}
-        ${jumpBannersHtml}
-        <!-- AI Direct Answer Card -->
+        <!-- AI Direct Answer Card (Always shown first) -->
         <div class="rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-[#0e1b38] border border-blue-500/40 p-4 sm:p-5 shadow-lg relative overflow-hidden">
           <div class="flex items-start gap-3">
             <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center shrink-0 text-white shadow-sm mt-0.5">
@@ -7517,12 +7621,13 @@
               <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-400 mb-1 flex items-center gap-1.5">
                 <span>AI Guidance for "${escapeHtml(query)}"</span>
               </div>
-              <div class="text-xs sm:text-sm text-slate-200 leading-relaxed font-normal">
+              <div class="text-xs sm:text-sm text-slate-200 leading-relaxed font-normal space-y-3 break-words">
                 ${formatMarkdownText(answer)}
               </div>
             </div>
           </div>
         </div>
+        ${jumpBannersHtml}
       `;
 
       // Multi-attribute deduplication: eliminate repeated PDF files, canonical URLs, and duplicate titles
@@ -7531,6 +7636,7 @@
       const seenRenderFnames = new Set();
       const seenRenderTitles = new Set();
       const seenRenderSemKeys = new Set();
+      const codeTopic = EmergencySearch.topic(query);
 
       if (matchedDirect && !links.some(l => l.url && l.url.includes(matchedDirect.url))) {
         links.unshift({
@@ -7550,7 +7656,7 @@
           targetUrl = `http://192.168.101.75:3000/files/${fname}`;
         }
 
-        const cleanUrl = decodeURIComponent(targetUrl).split('?')[0].split('#')[0].trim().toLowerCase();
+        const cleanUrl = EmergencySearch.documentKey(targetUrl, link.category).split('?')[0].trim().toLowerCase();
         const isPdf = cleanUrl.endsWith('.pdf') || (link.title && link.title.includes('PDF'));
         const pdfFname = isPdf ? cleanUrl.split('/').pop().toLowerCase() : null;
         const cleanTitle = (link.title || '').toLowerCase().replace(/[^a-z0-9]/g, '').trim();
@@ -7559,7 +7665,7 @@
         if (seenRenderUrls.has(cleanUrl)) return;
         if (pdfFname && seenRenderFnames.has(pdfFname)) return;
         if (cleanTitle && seenRenderTitles.has(cleanTitle)) return;
-        if (semKey && seenRenderSemKeys.has(semKey)) return;
+        if (!codeTopic && semKey && seenRenderSemKeys.has(semKey)) return;
 
         seenRenderUrls.add(cleanUrl);
         if (pdfFname) seenRenderFnames.add(pdfFname);
@@ -7574,13 +7680,17 @@
 
       // Matching Recommended Links
       if (uniqueLinks.length > 0) {
+        const isScrollable = uniqueLinks.length > 2;
         html += `
           <div>
-            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-              <span>Recommended Hospital Portals &amp; Documents</span>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                <span>Recommended Hospital Portals &amp; Documents (${uniqueLinks.length})</span>
+              </div>
+              ${isScrollable ? '<span class="text-[10px] font-semibold text-blue-400/90 normal-case tracking-normal flex items-center gap-1">Scroll &darr;</span>' : ''}
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto pr-1" style="scrollbar-width: thin; scrollbar-color: rgba(96,165,250,0.45) rgba(15,23,42,0.4);">
         `;
 
         uniqueLinks.forEach(link => {
@@ -7600,7 +7710,7 @@
                     </svg>
                   </span>
                   <div class="min-w-0">
-                    <div class="text-xs sm:text-sm font-bold text-white group-hover:text-purple-300 truncate">${escapeHtml(link.title)}</div>
+                    <div class="text-xs sm:text-sm font-bold text-white group-hover:text-purple-300 break-words">${escapeHtml(link.title)}</div>
                     <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">${escapeHtml(badgeText)}</span>
                   </div>
                 </div>
@@ -7620,7 +7730,7 @@
                     </svg>
                   </span>
                   <div class="min-w-0">
-                    <div class="text-xs sm:text-sm font-bold text-white group-hover:text-blue-300 truncate">${escapeHtml(link.title)}</div>
+                    <div class="text-xs sm:text-sm font-bold text-white group-hover:text-blue-300 break-words">${escapeHtml(link.title)}</div>
                     <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">${escapeHtml(badgeText)}</span>
                   </div>
                 </div>
@@ -8016,16 +8126,16 @@
 
       if (isOpen) {
         bar.classList.remove('bar-collapsed');
-        spacer.classList.remove('h-16', 'sm:h-[88px]');
-        spacer.classList.add('h-[100px]', 'sm:h-[124px]');
+        spacer.classList.remove('h-[65px]', 'sm:h-[89px]');
+        spacer.classList.add('h-[107px]', 'sm:h-[131px]');
         if (reopenBtn) {
           reopenBtn.setAttribute('title', 'Hide hospital alerts');
           reopenBtn.setAttribute('aria-expanded', 'true');
         }
       } else {
         bar.classList.add('bar-collapsed');
-        spacer.classList.remove('h-[100px]', 'sm:h-[124px]');
-        spacer.classList.add('h-16', 'sm:h-[88px]');
+        spacer.classList.remove('h-[107px]', 'sm:h-[131px]');
+        spacer.classList.add('h-[65px]', 'sm:h-[89px]');
         if (reopenBtn) {
           reopenBtn.setAttribute('title', 'Show hospital alerts');
           reopenBtn.setAttribute('aria-expanded', 'false');
@@ -8053,6 +8163,17 @@
     }
 
     initAnnouncementBar();
+
+    // Keep the hero search placeholder readable on narrow screens
+    function syncHeroSearchPlaceholder() {
+      const input = document.getElementById('intranet-search');
+      if (!input) return;
+      input.placeholder = window.matchMedia('(max-width: 639px)').matches
+        ? 'Ask AI: forms, tariffs, IT'
+        : "Ask AI anything (e.g. pediatric consent, ICU tariff)…";
+    }
+    syncHeroSearchPlaceholder();
+    window.addEventListener('resize', syncHeroSearchPlaceholder);
 
     // Floating Quick Shortcuts Dock Click Toggle & Outside Click
     const shortcutsDock = document.getElementById('quick-shortcuts-dock');
@@ -8274,7 +8395,7 @@
           + '<div class="flex flex-col flex-1 p-5">'
           + '<div class="text-[10px] font-extrabold tracking-wider uppercase text-[#2563EB]">' + esc(app.category || 'Application') + '</div>'
           + '<h3 class="text-base font-bold text-[#0F172A] leading-snug mt-1">' + esc(app.name) + '</h3>'
-          + '<div class="flex items-center justify-between gap-3 mt-3">'
+          + '<div class="flex items-center justify-between gap-3 mt-auto pt-3">'
           + '<span class="text-xs font-medium text-[#64748B]">' + esc(app.meta || '') + '</span>'
           + '<span class="text-xs font-bold text-[#2563EB] group-hover:underline whitespace-nowrap">Open Module →</span>'
           + '</div></div></a>';

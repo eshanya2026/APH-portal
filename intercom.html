@@ -7,6 +7,9 @@
     <title>Intercom Directory</title>
     <link rel="icon" type="image/png" href="assets/hospital-favicon.png" />
     <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         html {
             scroll-behavior: smooth;
@@ -19,7 +22,7 @@
 
         body {
             margin: 0;
-            font-family: Segoe UI, system-ui, -apple-system, sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
             background: #edf4ff
         }
 
@@ -32,7 +35,7 @@
         header {
             position: sticky;
             top: 0;
-            background: linear-gradient(90deg, #0d47a1, #1976d2);
+            background: linear-gradient(90deg, #1E3A8A, #2563EB);
             padding: 14px 16px 20px;
             color: #fff;
             box-shadow: 0 2px 8px #0004;
@@ -70,12 +73,18 @@
             max-width: 440px;
             margin-top: 10px;
             padding: 11px 20px;
-            border: none;
+            border: 2px solid transparent;
             border-radius: 25px;
             font-size: 15px;
             display: block;
             outline: none;
             box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        #search:focus {
+            border-color: #2563EB;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25), 0 2px 8px rgba(0,0,0,0.15);
         }
 
         .container {
@@ -94,7 +103,7 @@
         .card h2 {
             margin: 0;
             padding: 14px 18px;
-            background: #42a5f5;
+            background: #2563EB;
             color: #fff;
             text-transform: uppercase
         }
@@ -105,8 +114,8 @@
         }
 
         th {
-            background: #e3f2fd;
-            color: #0d47a1
+            background: #EFF6FF;
+            color: #1D4ED8
         }
 
         th,
@@ -117,12 +126,12 @@
         }
 
         tr:hover {
-            background: #f1f8ff
+            background: #EFF6FF
         }
 
         td:first-child {
             font-weight: bold;
-            color: #1565c0;
+            color: #1D4ED8;
             width: 140px
         }
 
@@ -300,6 +309,18 @@
                 font-weight: bold !important;
             }
         }
+
+        /* Portal accent theme: dropdowns, scrollbars, selection & focus */
+        html { accent-color: #2563EB; scrollbar-color: #93C5FD #EFF6FF; scrollbar-width: thin; }
+        ::selection { background: #2563EB; color: #ffffff; }
+        ::-webkit-scrollbar { width: 9px; height: 9px; }
+        ::-webkit-scrollbar-track { background: #EFF6FF; }
+        ::-webkit-scrollbar-thumb { background: #93C5FD; border-radius: 6px; }
+        ::-webkit-scrollbar-thumb:hover { background: #2563EB; }
+        select option:checked, select option:hover { background: linear-gradient(#2563EB, #2563EB); color: #ffffff; }
+        a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 2px solid #2563EB; outline-offset: 2px;
+        }
     </style>
 </head>
 
@@ -315,7 +336,7 @@
             <div class="logo-header">
                 <img src="./assets/images/logo2%20(1).png" onerror="this.src='./assets/images/logo2.png'" alt="APH Logo">
                 <div style="position: relative; width: 100%; max-width: 480px; margin-top: 10px;">
-                    <input id='search' placeholder='Search by department, room, staff, or number (e.g. 2800, canteen, casualty)...' style="width: 100%; margin: 0; padding-right: 38px;">
+                    <input id='search' placeholder='Search department, room or staff…' style="width: 100%; margin: 0; padding-right: 38px;">
                     <button type="button" id="clear-search-btn" onclick="clearDeptFilter()" style="display: none; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: #94a3b8; color: #fff; border: none; border-radius: 50%; width: 22px; height: 22px; font-size: 11px; cursor: pointer; align-items: center; justify-content: center; font-weight: bold;">✕</button>
                 </div>
             </div>

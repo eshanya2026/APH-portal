@@ -28,7 +28,7 @@ from search_registry import (
     GENERIC_STOP_WORDS as REGISTRY_STOP_WORDS, MULTILINGUAL_SYNONYMS,
     fuzzy_normalize_query
 )
-from search_index.database import search_passages
+from search_index.database import emergency_code_passages, search_passages
 from security_auth import (
     ACCESS_PUBLIC,
     ACCESS_STAFF,
@@ -542,6 +542,7 @@ def load_cms_live_items() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             cat = (app.get('category') or ('Core Systems' if section == 'core' else 'In-House Developed Applications')).strip()
             meta = (app.get('meta') or '').strip()
             badge = (app.get('badge') or ('System' if section == 'core' else 'Application')).strip()
+            is_new = bool(app.get('isNew')) or ('new' in badge.lower().split())
             desc = ' '.join(p for p in [cat, meta, badge, 'CMS Hospital Application'] if p)
             hub = './index.html#core-systems' if section == 'core' else './index.html#in-house-apps'
             entry = {
@@ -553,10 +554,35 @@ def load_cms_live_items() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
                 "badge": badge,
                 "hubPage": hub,
                 "is_cms_app": True,
+                "is_new": is_new,
                 "cms_source": "applications"
             }
             cms_apps.append(entry)
             live_items.append(entry)
+
+    # Detect HTML-badged NEW forms (e.g. newmain.gif in commonforms.html, consent.html, hrforms.html, itforms.html)
+    html_new_urls = set()
+    html_new_titles = set()
+    for html_page in ('commonforms.html', 'consent.html', 'hrforms.html', 'itforms.html'):
+        hpath = os.path.join(BASE_DIR, html_page)
+        if not os.path.exists(hpath):
+            continue
+        try:
+            with open(hpath, 'r', encoding='utf-8') as hf:
+                hcontent = hf.read()
+            for card_block in re.split(r'<div\s+class="form-card\b', hcontent)[1:]:
+                card_end = card_block.find('<!-- ')
+                chunk = card_block[:card_end] if card_end != -1 else card_block[:2500]
+                if 'newmain.gif' in chunk.lower() or '>new<' in chunk.lower():
+                    m_url = re.search(r'<a[^>]+href="([^"]+)"', chunk, re.IGNORECASE)
+                    m_title = re.search(r'<h3[^>]*>(.*?)</h3>', chunk, re.IGNORECASE | re.DOTALL)
+                    if m_url:
+                        html_new_urls.add(urllib.parse.unquote(m_url.group(1).strip()).lower())
+                    if m_title:
+                        t_clean = html.unescape(re.sub(r'<[^>]+>', ' ', m_title.group(1))).strip().lower()
+                        html_new_titles.add(re.sub(r'[^a-z0-9]', '', t_clean))
+        except Exception:
+            pass
 
     # 2. CMS Forms (common, consent, hr, it)
     form_sources = [
@@ -576,14 +602,24 @@ def load_cms_live_items() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
                 if not t or not u:
                     continue
                 d = (item.get('desc') or item.get('description') or f"{t} ({cat_label})").strip()
+                u_canon = urllib.parse.unquote(u).strip()
+                t_norm = re.sub(r'[^a-z0-9]', '', t.lower())
+                item_badge = str(item.get('badge') or '').strip()
+                is_new = (
+                    bool(item.get('isNew')) or
+                    ('new' in item_badge.lower().split()) or
+                    (u_canon.lower() in html_new_urls) or
+                    (t_norm in html_new_titles)
+                )
                 live_items.append({
                     "title": t,
                     "url": u,
-                    "canonicalUrl": urllib.parse.unquote(u).strip(),
+                    "canonicalUrl": u_canon,
                     "category": cat_label,
                     "description": d,
-                    "badge": badge_label,
+                    "badge": "NEW" if is_new else (item_badge or badge_label),
                     "hubPage": hub,
+                    "is_new": is_new,
                     "cms_source": fname
                 })
 
@@ -601,14 +637,16 @@ def load_cms_live_items() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
                 u = (item.get('url') or '').strip()
                 if not t or not u:
                     continue
+                is_new = bool(item.get('isNew'))
                 live_items.append({
                     "title": f"{t} ({edition})",
                     "url": u,
                     "canonicalUrl": urllib.parse.unquote(u).strip(),
                     "category": "Manuals & SOPs",
                     "description": f"{edition} departmental standard operating procedure / manual",
-                    "badge": "Manual",
+                    "badge": "NEW Manual" if is_new else "Manual",
                     "hubPage": "./manuals.html",
+                    "is_new": is_new,
                     "cms_source": "manuals.json"
                 })
 
@@ -622,35 +660,68 @@ def load_cms_live_items() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
             u = (item.get('url') or '').strip()
             if not t or not u:
                 continue
+            is_new = bool(item.get('isNew'))
             live_items.append({
                 "title": t,
                 "url": u,
                 "canonicalUrl": urllib.parse.unquote(u).strip(),
                 "category": "Committees & MOM",
                 "description": "Statutory hospital committee meeting minutes or clinical governance record",
-                "badge": "Committee",
+                "badge": "NEW Committee" if is_new else "Committee",
                 "hubPage": "./comitee.html",
+                "is_new": is_new,
                 "cms_source": "committees.json"
             })
 
-    # 5. CMS Announcements (if linked)
+    # 5. Circulars
+    circ_data = _read_json_safe(os.path.join(data_dir, 'circulars.json'), [])
+    if isinstance(circ_data, list):
+        for item in circ_data:
+            if not isinstance(item, dict):
+                continue
+            t = (item.get('title') or '').strip()
+            u = (item.get('url') or '').strip()
+            if not t or not u:
+                continue
+            is_new = bool(item.get('isNew'))
+            live_items.append({
+                "title": t,
+                "url": u,
+                "canonicalUrl": urllib.parse.unquote(u).strip(),
+                "category": "Circulars",
+                "description": f"Official institutional circular dated {item.get('date', '2026')}",
+                "badge": "NEW Circular" if is_new else "Circular",
+                "hubPage": "./recent circular.html",
+                "is_new": is_new,
+                "cms_source": "circulars.json"
+            })
+
+    # 6. CMS Announcements (supports message/linkUrl/linkText/badge/severity and legacy title/url)
     adata = _read_json_safe(os.path.join(data_dir, 'announcements.json'), [])
     if isinstance(adata, list):
         for item in adata:
             if not isinstance(item, dict) or item.get('active') is False:
                 continue
-            t = (item.get('title') or item.get('text') or '').strip()
-            u = (item.get('url') or item.get('link') or '').strip()
-            if not t or not u:
+            t = (item.get('message') or item.get('title') or item.get('text') or '').strip()
+            u = (item.get('linkUrl') or item.get('url') or item.get('link') or './index.html').strip()
+            if not t:
                 continue
+            link_text = (item.get('linkText') or '').strip()
+            badge = (item.get('badge') or 'Notice').strip()
+            severity = (item.get('severity') or '').strip()
+            desc = ' '.join(p for p in [t, link_text, badge, severity] if p)
+            is_ext_app = u.lower().startswith('http://') or u.lower().startswith('https://')
             live_items.append({
                 "title": t,
                 "url": u,
                 "canonicalUrl": urllib.parse.unquote(u).strip(),
                 "category": "Announcements",
-                "description": (item.get('text') or t).strip(),
-                "badge": "Notice",
+                "description": desc,
+                "badge": badge,
                 "hubPage": "./index.html",
+                "is_new": True,
+                "is_cms_announcement": True,
+                "is_cms_app": is_ext_app,
                 "cms_source": "announcements.json"
             })
 
@@ -2950,13 +3021,29 @@ def build_canonical_response_for_resource(query, res, intent):
 
     if res_id == 'APP_MHC':
         if is_tamil:
-            answer = "மாஸ்டர் ஹெல்த் செக்கப் (Master Health Checkup - MHC) மற்றும் செயற்கை நுண்ணறிவு சுகாதார மதிப்பீட்டுத் தளம்: **MAPIMS AI Health Assessment** (https://mh.mapims.edu.in/)."
+            answer = "மாஸ்டர் ஹெல்த் செக்கப் (Master Health Checkup - MHC) மற்றும் சுகாதார பேக்கேஜ் முன்பதிவு தளம்: **MAPIMS AI Health Assessment** (https://mh.mapims.edu.in/)."
         else:
-            answer = "The official Master Health Checkup (MHC) and clinical triage application is the **MAPIMS AI Health Assessment (Master Health Checkup / MHC)** at https://mh.mapims.edu.in/."
+            answer = "To book or assess Master Health Checkup & health packages, open the **MAPIMS AI Health Assessment (Master Health Checkup / MHC)** application at https://mh.mapims.edu.in/. You can also view package tariffs in the PDF below."
         links = [
-            {"title": "MAPIMS AI Health Assessment (Master Health Checkup / MHC)", "url": "https://mh.mapims.edu.in/", "category": "In-House Developed", "badge": "System"},
+            {"title": "MAPIMS AI Health Assessment (Master Health Checkup / MHC)", "url": "https://mh.mapims.edu.in/", "category": "In-House Developed", "badge": "Application"},
+            {"title": "Special Treatment & Health Packages (04.05.2026)", "url": "http://192.168.101.75:3000/files/Adhiparasakthi Hospitals Special Packages (04.05.2026).pdf", "category": "Tariff & Packages", "badge": "Tariff PDF"},
             {"title": "In-House Developed Applications Hub", "url": "./index.html#in-house-apps", "category": "Core Systems", "badge": "Hub"}
         ]
+        suggestions = ["Open MHC Application", "Special Treatment & Health Packages", "Master Health Checkup Ext: 2001"]
+        return {"answer": answer, "links": links, "suggestions": suggestions}
+
+    if res_id == 'APP_CLINICAL_CHECKLIST':
+        if is_tamil:
+            answer = "தினசரி மருத்துவ மற்றும் பராமரிப்பு சரிபார்ப்பு பட்டியல்களை (Checklists) சமர்ப்பிக்க **Clinical Checklist App** (https://checklist.mapims.edu.in/) அல்லது **Non-Clinical Checklist App** (https://gencl.mapims.edu.in/) பயன்படுத்தவும்."
+        else:
+            answer = "To submit daily nursing, clinical audit, or facility checklists, open the **Clinical Checklist App** (https://checklist.mapims.edu.in/) or **Non-Clinical Checklist App** (https://gencl.mapims.edu.in/)."
+        links = [
+            {"title": "Clinical Checklist App", "url": "https://checklist.mapims.edu.in/", "category": "Quality & NABH", "badge": "Application"},
+            {"title": "Non-Clinical Checklist App", "url": "https://gencl.mapims.edu.in/", "category": "Quality & NABH", "badge": "Application"},
+            {"title": "In-House Developed Applications Hub", "url": "./index.html#in-house-apps", "category": "Core Systems", "badge": "Hub"}
+        ]
+        suggestions = ["Clinical Checklist App", "Non-Clinical Checklist App", "ICU Casesheet Checklist"]
+        return {"answer": answer, "links": links, "suggestions": suggestions}
         suggestions = ["MAPIMS AI Health Assessment (MHC)", "MHC Reception Ext: 2011", "In-House Applications"]
         return {"answer": answer, "links": links, "suggestions": suggestions}
 
@@ -4134,6 +4221,33 @@ def clean_question_for_search(query: str) -> str:
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
     return cleaned if cleaned else query.strip()
 
+def recommendation_key(url, category=None):
+    """Group page hits and bare/policy filenames within the same policy collection."""
+    document_url = urllib.parse.unquote(url.partition('#')[0])
+    directory, _, filename = document_url.rpartition('/')
+    if category == 'Manuals & SOPs' or directory.lower().endswith('/nabh'):
+        policy = re.fullmatch(r'code[ _-]+([a-z]+)(?:[ _-]+policy)?\.pdf', filename, re.I)
+        if policy and policy[1].lower() in EMERGENCY_CODES:
+            return f"{directory}/code {policy[1].lower()} policy.pdf"
+    return document_url
+
+
+def grounded_document_links(passages, query=None, allowed_levels=None):
+    links = {}
+    for page in passages[:3]:
+        url = page['page_url']
+        number = page['page_number']
+        links.setdefault(recommendation_key(url, page.get('category')), {
+            "title": f"{page['title']} (Page {number})",
+            "url": url,
+            "category": page.get('category', 'Document'),
+            "badge": f"Page {number}",
+            "access_level": page.get('access_level', ACCESS_STAFF),
+            "page_number": number
+        })
+    return list(links.values())
+
+
 def generate_local_grounded_answer(
     query: str,
     passages: List[Dict[str, Any]],
@@ -4163,31 +4277,17 @@ def generate_local_grounded_answer(
 
     if is_tamil:
         answer = (
-            f"அதிகாரப்பூர்வ **{top_match['title']}** (பக்கம் {page_num}) ஆவணத்தின் படி:\n\n"
-            f"> {clean_snippet_display}\n\n"
-            f"முழுமையான மருத்துவமனை வழிகாட்டுதல்கள் மற்றும் நெறிமுறைகளைப் பார்க்க கீழே உள்ள இணைப்பில் பக்கத்தை நேரடியாக திறக்கவும்."
+            f"**{top_match['title']}** · பக்கம் {page_num}\n\n"
+            f"> {clean_snippet_display}"
         )
     else:
         answer = (
-            f"According to the official **{top_match['title']}** (Page {page_num}):\n\n"
-            f"> {clean_snippet_display}\n\n"
-            f"For full verified protocols, click the direct link below to jump straight to Page {page_num}."
+            f"**{top_match['title']}** · Page {page_num}\n\n"
+            f"> {clean_snippet_display}"
         )
 
-    links = []
-    seen_urls = set()
-    for p in passages[:3]:
-        p_url = p['page_url']
-        if p_url not in seen_urls:
-            seen_urls.add(p_url)
-            links.append({
-                "title": f"{p['title']} (Page {p['page_number']})",
-                "url": p_url,
-                "category": p.get('category', 'Document'),
-                "badge": f"Page {p['page_number']}",
-                "access_level": p.get('access_level', ACCESS_STAFF),
-                "page_number": p['page_number']
-            })
+    allowed_levels = ROLE_PERMISSIONS.get(user_role, [ACCESS_PUBLIC])
+    links = grounded_document_links(passages, query=query, allowed_levels=allowed_levels)
 
     source_passages = [
         {
@@ -4312,20 +4412,8 @@ def generate_gemini_grounded_answer(
     ])
     grounding_status = "INSUFFICIENT_EVIDENCE" if is_insufficient else "GEMINI_GROUNDED"
 
-    links = []
-    seen_urls = set()
-    for p in passages[:3]:
-        p_url = p['page_url']
-        if p_url not in seen_urls:
-            seen_urls.add(p_url)
-            links.append({
-                "title": f"{p['title']} (Page {p['page_number']})",
-                "url": p_url,
-                "category": p.get('category', 'Document'),
-                "badge": f"Page {p['page_number']}",
-                "access_level": p.get('access_level', ACCESS_STAFF),
-                "page_number": p['page_number']
-            })
+    allowed_levels = ROLE_PERMISSIONS.get(user_role, [ACCESS_PUBLIC])
+    links = grounded_document_links(passages, query=query, allowed_levels=allowed_levels)
 
     source_passages = [
         {
@@ -4637,10 +4725,130 @@ def resolve_year_circular_query(query: str, verified_role: str = ACCESS_PUBLIC) 
         "grounding_status": "GROUNDED_CATALOG"
     }
 
+def resolve_latest_or_new_cms_query(query: str) -> Optional[Dict[str, Any]]:
+    """
+    Answers queries about the latest / newly posted Committees, Manuals, Forms (with NEW badge),
+    Circulars, or Quality updates directly from live CMS data.
+    """
+    if not query or not CMS_LIVE_ITEMS:
+        return None
+
+    q_lower = query.lower().strip()
+    asks_latest_or_new = any(k in q_lower for k in [
+        'latest', 'newest', 'recent', 'recently', 'newly', 'just added', 'updated',
+        'new badge', 'badge new', 'marked new', 'what is new', "what's new", 'whats new',
+        'quality posted', 'quality has posted', 'quality uploaded', 'new ', ' new'
+    ]) or q_lower.startswith('new ')
+    if not asks_latest_or_new:
+        return None
+
+    # Avoid intercepting unrelated queries like "new his user creation form" or "new doctor id"
+    if any(k in q_lower for k in ['new his user', 'new doctor', 'new drug', 'new item', 'new staff', 'new employee']):
+        return None
+
+    wants_committee = any(k in q_lower for k in ['committee', 'committe', 'committees', 'mom', 'meeting'])
+    wants_manual = any(k in q_lower for k in ['manual', 'manuals', 'sop', 'sops', 'nabh'])
+    wants_form = any(k in q_lower for k in ['form', 'forms', 'checklist', 'consent'])
+    wants_circular = any(k in q_lower for k in ['circular', 'circulars'])
+    wants_announcement = any(k in q_lower for k in ['announcement', 'announcements', 'notice', 'notices', 'banner', 'alert'])
+    wants_quality_all = ('quality' in q_lower)
+
+    if not (wants_committee or wants_manual or wants_form or wants_circular or wants_announcement or wants_quality_all):
+        return None
+
+    committees_new = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'committees.json' and i.get('is_new')]
+    committees_all = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'committees.json']
+    manuals_new = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'manuals.json' and i.get('is_new')]
+    manuals_all = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'manuals.json']
+    forms_new = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') in ('common-forms.json', 'consent-forms.json', 'hr-forms.json', 'it-forms.json') and i.get('is_new')]
+    circulars_new = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'circulars.json' and i.get('is_new')]
+    circulars_all = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'circulars.json']
+
+    links = []
+    answer_parts = []
+    suggestions = []
+
+    if wants_committee or wants_quality_all:
+        picks = committees_new if committees_new else committees_all[:3]
+        if picks:
+            titles = ", ".join(f"**{p['title']}**" for p in picks[:5])
+            label = "Latest Committee & MOM updates (marked NEW by Quality)" if committees_new else "Latest Committee & MOM documents"
+            answer_parts.append(f"{label}: {titles}.")
+            for p in picks[:5]:
+                links.append({"title": p['title'], "url": p['url'], "category": p['category'], "badge": p['badge']})
+            suggestions.append("Committees & MOM Directory")
+
+    if wants_manual or wants_quality_all:
+        picks = manuals_new if manuals_new else manuals_all[:4]
+        if picks:
+            titles = ", ".join(f"**{p['title']}**" for p in picks[:6])
+            label = "Latest NABH Manuals & SOPs (marked NEW by Quality)" if manuals_new else "Latest NABH Manuals & SOPs"
+            answer_parts.append(f"{label}: {titles}.")
+            for p in picks[:6]:
+                links.append({"title": p['title'], "url": p['url'], "category": p['category'], "badge": p['badge']})
+            suggestions.append("Hospital Manuals Hub")
+
+    if wants_form or wants_quality_all:
+        if forms_new:
+            titles = ", ".join(f"**{p['title']}**" for p in forms_new[:20])
+            answer_parts.append(f"Forms currently marked with the **NEW** badge: {titles}.")
+            for p in forms_new[:20]:
+                links.append({"title": p['title'], "url": p['url'], "category": p['category'], "badge": "NEW"})
+            suggestions.append("Common Forms Hub")
+        elif wants_form:
+            answer_parts.append("No forms currently carry the NEW badge. You can browse all hospital forms in the Forms Vault.")
+            links.append({"title": "Clinical & Common Forms", "url": "./commonforms.html", "category": "Forms Vault", "badge": "Hub"})
+            links.append({"title": "Consent Forms Vault", "url": "./consent.html", "category": "Forms Vault", "badge": "Hub"})
+            links.append({"title": "HR Forms Hub", "url": "./hrforms.html", "category": "Forms Vault", "badge": "Hub"})
+            links.append({"title": "IT Forms Hub", "url": "./itforms.html", "category": "Forms Vault", "badge": "Hub"})
+
+    if wants_circular or wants_quality_all:
+        picks = circulars_new if circulars_new else circulars_all[:3]
+        if picks:
+            titles = ", ".join(f"**{p['title']}**" for p in picks[:4])
+            label = "Latest Circulars (marked NEW)" if circulars_new else "Latest Circulars"
+            answer_parts.append(f"{label}: {titles}.")
+            for p in picks[:4]:
+                links.append({"title": p['title'], "url": p['url'], "category": p['category'], "badge": p['badge']})
+            suggestions.append("Recent Circulars Hub")
+
+    if wants_announcement or wants_quality_all:
+        ann_all = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'announcements.json']
+        if ann_all:
+            titles = ", ".join(f"**{p['title']}**" for p in ann_all[:5])
+            answer_parts.append(f"Latest Portal Announcements: {titles}.")
+            for p in ann_all[:5]:
+                links.append({"title": p['title'], "url": p['url'], "category": p['category'], "badge": p['badge']})
+            suggestions.append("Home Portal Announcements")
+
+    if not answer_parts:
+        return None
+
+    # Deduplicate links by URL and cap at 8
+    dedup_links = []
+    seen_u = set()
+    for l in links:
+        uk = l['url'].strip().lower()
+        if uk not in seen_u:
+            seen_u.add(uk)
+            dedup_links.append(l)
+
+    return {
+        "answer": " ".join(answer_parts),
+        "links": dedup_links[:25],
+        "suggestions": suggestions[:4] or ["Committees & MOM", "Manuals & SOPs", "Common Forms Vault"],
+        "auto_open": False,
+        "auto_open_url": None,
+        "auto_open_title": None,
+        "is_app": False,
+        "grounding_status": "CMS_LATEST_NEW"
+    }
+
+
 def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
     """
-    Checks live CMS-managed applications (data/applications.json) and action-oriented
-    CMS forms so newly published or updated CMS items are immediately found even for
+    Checks live CMS-managed applications (data/applications.json) and CMS forms
+    so newly published or updated CMS items are immediately found even for
     natural-language queries with typos (e.g. 'i need to raise the incidnet').
     """
     if not query or not CMS_LIVE_ITEMS:
@@ -4651,26 +4859,37 @@ def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
     informative_tokens = q_tokens - GENERIC_STOP_WORDS - {
         'need', 'want', 'raise', 'submit', 'report', 'apply', 'open', 'launch',
         'give', 'url', 'link', 'please', 'pls', 'bro', 'help', 'where', 'how',
-        'can', 'could', 'would', 'should', 'tell', 'show', 'find', 'get', 'use'
+        'can', 'could', 'would', 'should', 'tell', 'show', 'find', 'get', 'use',
+        'about', 'details', 'detail', 'explain'
     }
     if not informative_tokens:
         return None
 
     # Do not intercept explicit SOP/policy/manual explanation questions
-    is_policy_question = any(k in q_lower for k in ['protocol', 'guideline', 'sop', 'policy', 'criteria', 'notice period', 'explain'])
+    is_policy_question = any(k in q_lower for k in ['protocol', 'guideline', 'sop', 'criteria', 'notice period', 'explain'])
+    is_form_query = any(k in q_lower for k in [
+        'form', 'forms', 'checklist', 'indent', 'consent', 'certificate',
+        'register', 'format', 'sheet', 'record', 'application'
+    ])
     is_action_or_app_query = any(k in q_lower for k in [
         'need to', 'want to', 'raise', 'submit', 'report', 'apply', 'open', 'launch',
-        'url', 'link', 'portal', 'app', 'application', 'system', 'form', 'where is', 'how to'
+        'url', 'link', 'portal', 'app', 'application', 'system', 'form', 'where is', 'how to', 'give me'
     ])
 
     best_item = None
     best_score = 0
 
-    # Score CMS Applications first, then CMS forms
+    # Score CMS Applications and CMS Forms
     for item in CMS_LIVE_ITEMS:
         is_app = bool(item.get('is_cms_app'))
-        if not is_app and (is_policy_question or not is_action_or_app_query):
-            continue
+        is_cms_form = item.get('cms_source') in ('common-forms.json', 'consent-forms.json', 'hr-forms.json', 'it-forms.json')
+        if not is_app:
+            if not is_cms_form:
+                continue
+            if is_policy_question and not is_form_query:
+                continue
+            if not (is_action_or_app_query or is_form_query):
+                continue
 
         title_lower = item.get('title', '').lower()
         cat_lower = item.get('category', '').lower()
@@ -4679,11 +4898,14 @@ def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
         meta_tokens = tokenize(cat_lower + ' ' + desc_lower)
 
         score = 0
+        title_hit_count = 0
         for qt in informative_tokens:
             if qt in title_tokens or (len(qt) >= 4 and qt in title_lower):
                 score += 60
+                title_hit_count += 1
             elif len(qt) >= 4 and any(SequenceMatcher(None, qt, tt).ratio() >= 0.80 for tt in title_tokens if len(tt) >= 4):
                 score += 48
+                title_hit_count += 1
             elif qt in meta_tokens:
                 score += 25
             elif len(qt) >= 4 and any(SequenceMatcher(None, qt, mt).ratio() >= 0.82 for mt in meta_tokens if len(mt) >= 4):
@@ -4691,26 +4913,32 @@ def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
 
         if is_app and score > 0:
             score += 20
+        if title_hit_count >= 2:
+            score += 30
 
         if score > best_score:
             best_score = score
             best_item = item
 
-    # Require at least one solid title/fuzzy-title match (>= 48)
-    if not best_item or best_score < 48:
+    # For CMS apps require >= 48; for CMS forms require >= 60 (or >= 48 when form/action explicitly requested)
+    min_threshold = 48 if (best_item and best_item.get('is_cms_app')) else (55 if (is_form_query or is_action_or_app_query) else 85)
+    if not best_item or best_score < min_threshold:
         return None
 
     is_app = bool(best_item.get('is_cms_app'))
     url = best_item['url']
     title = best_item['title']
     cat = best_item.get('category', 'Hospital Portal')
+    desc = best_item.get('description', '')
     badge = best_item.get('badge', 'Application' if is_app else 'Form')
     hub_url = best_item.get('hubPage', './index.html#in-house-apps' if is_app else './index.html#forms')
 
     if is_app:
         answer = f"To do this, use **{title}** ({cat}). Launch it directly via the link: {url}"
     else:
-        answer = f"You can access **{title}** ({cat}) directly here: {url}"
+        desc_part = f" — {desc}" if desc and desc.lower() not in title.lower() else ""
+        new_tag = " [NEW]" if best_item.get('is_new') else ""
+        answer = f"**{title}**{new_tag} ({cat}){desc_part}. Direct link: {url}"
 
     return {
         "answer": answer,
@@ -4719,9 +4947,9 @@ def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
             {"title": "Portal Hub", "url": hub_url, "category": "Navigation", "badge": "Hub"}
         ],
         "suggestions": [title, "Hospital Forms Vault", "IT Helpdesk Ext: 2226"],
-        "auto_open": bool(is_app or url.lower().endswith('.pdf')),
-        "auto_open_url": url if (is_app or url.lower().endswith('.pdf')) else None,
-        "auto_open_title": title if (is_app or url.lower().endswith('.pdf')) else None,
+        "auto_open": bool(is_app),
+        "auto_open_url": url if is_app else None,
+        "auto_open_title": title if is_app else None,
         "is_app": is_app,
         "grounding_status": "CMS_LIVE_MATCH"
     }
@@ -4768,8 +4996,9 @@ def resolve_with_gemini_cms_catalog(query: str, candidates: Optional[List[Dict[s
     catalog_lines = []
     for idx, item in enumerate(pool, 1):
         kind = "APP" if item.get('is_cms_app') else item.get('category', 'Resource')
+        new_tag = " [NEW]" if item.get('is_new') else ""
         desc = (item.get('description') or '')[:120]
-        catalog_lines.append(f"{idx}. [{kind}] {item['title']} | {desc} | URL: {item['url']}")
+        catalog_lines.append(f"{idx}. [{kind}{new_tag}] {item['title']} | {desc} | URL: {item['url']}")
 
     prompt = (
         "You are the AI assistant for Adhiparasakthi Hospitals (APH) Intranet Portal.\n"
@@ -4844,6 +5073,69 @@ def resolve_with_gemini_cms_catalog(query: str, candidates: Optional[List[Dict[s
     return None
 
 
+with open(os.path.join(BASE_DIR, 'data', 'emergency_codes.json'), encoding='utf-8') as code_file:
+    EMERGENCY_CODES = json.load(code_file)
+
+CODE_REQUEST_WORDS = set(
+    'all any the a an please show give me list find get i need want what which is are there '
+    'available related to for about and form forms document documents resource resources file files '
+    'pdf pdfs protocol protocols policy policies guideline guidelines'.split()
+)
+
+
+def resolve_emergency_code_resources(query, role):
+    words = re.sub(r'[^\w]+', ' ', query.lower()).strip()
+    match = re.search(r'\bcode\s*(' + '|'.join(EMERGENCY_CODES) + r')\b', words)
+    if not match or set((words[:match.start()] + ' ' + words[match.end():]).split()) - CODE_REQUEST_WORDS:
+        return None
+
+    code = match.group(1)
+    phrase = 'code ' + code
+    terms = [phrase, *EMERGENCY_CODES[code]]
+    allowed = ROLE_PERMISSIONS.get(role, [ACCESS_PUBLIC])
+
+    def named_match(title):
+        normalized = ' ' + re.sub(r'[^\w]+', ' ', title.lower()).strip() + ' '
+        return any(' ' + term + ' ' in normalized for term in terms)
+
+    pages = emergency_code_passages(phrase, allowed)
+    # Keep the focused guideline as the excerpt when one is available.
+    pages.sort(key=lambda page: (
+        not named_match(page['title']), page['category'] != 'Manuals & SOPs',
+        '6th Edition' not in page['title']
+    ))
+    # When there are dedicated documents, omit incidental references in other manuals.
+    dedicated = [page for page in pages if named_match(page['title'])]
+    result = generate_local_grounded_answer(query, (dedicated or pages)[:3], role)
+    links = {}
+    def add(link):
+        links.setdefault(recommendation_key(link['url'], link.get('category')), link)
+
+    if result['links']:
+        add(result['links'][0])
+    indexed = {urllib.parse.unquote(p['url']).lower(): p for p in pages}
+    for item in PORTAL_CATALOG:
+        if not named_match(item['title']):
+            continue
+        level = get_file_required_access_level(item['url'])
+        if level in allowed:
+            page = indexed.get(urllib.parse.unquote(item['url']).lower())
+            add(dict(title=item['title'], category=item['category'], access_level=level,
+                     url=page['page_url'] if page else item['url'], badge=item['category']))
+    for page in pages:
+        if 'form' in page['category'].lower():
+            add(dict(title=page['title'], url=page['page_url'], category=page['category'],
+                     access_level=page['access_level'], badge=page['category']))
+    for link in result['links']:
+        add(link)
+    result['links'] = list(links.values())
+    if not pages and links:
+        result.update(answer=f"Related forms and documents for **Code {code.title()}**.",
+                      grounding_status='CATALOG')
+    result['auto_open'] = False
+    return result
+
+
 def execute_search_pipeline(query: str, verified_role: str = ACCESS_PUBLIC) -> Dict[str, Any]:
     """
     Unified multi-stage search pipeline for APH SmartSearch AI (Phase 3.4):
@@ -4881,6 +5173,15 @@ def execute_search_pipeline(query: str, verified_role: str = ACCESS_PUBLIC) -> D
         telecom_res["auto_open_title"] = None
         telecom_res["is_app"] = False
         return telecom_res
+
+    # 0c-2. Latest / NEW Committees, Manuals, Forms, Circulars & Quality Updates
+    latest_cms_res = resolve_latest_or_new_cms_query(query)
+    if latest_cms_res:
+        return latest_cms_res
+
+    code_result = resolve_emergency_code_resources(query, verified_role)
+    if code_result:
+        return code_result
 
     # 0d. Canonical Resource Registry & Explicit Intent Resolution
     registered = resolve_exact_registered_resource(query, intent)
@@ -4920,11 +5221,12 @@ def execute_search_pipeline(query: str, verified_role: str = ACCESS_PUBLIC) -> D
             passages = search_passages(expanded_query_str, limit=5)
 
         if passages:
-            top_match = passages[0]
-            required_level = top_match.get('access_level', ACCESS_STAFF)
             allowed_levels = ROLE_PERMISSIONS.get(verified_role, [ACCESS_PUBLIC])
+            permitted_passages = [p for p in passages if p.get('access_level') in allowed_levels]
 
-            if required_level not in allowed_levels:
+            if not permitted_passages:
+                top_match = passages[0]
+                required_level = top_match.get('access_level', ACCESS_STAFF)
                 # FAIL CLOSED: Redact excerpt and report security restriction
                 is_tamil = is_tamil_query(query)
                 if is_tamil:
@@ -4972,9 +5274,39 @@ def execute_search_pipeline(query: str, verified_role: str = ACCESS_PUBLIC) -> D
             )
 
             if can_call_gemini:
-                return generate_gemini_grounded_answer(query, permitted_passages, verified_role, api_key)
+                res = generate_gemini_grounded_answer(query, permitted_passages, verified_role, api_key)
             else:
-                return generate_local_grounded_answer(query, permitted_passages, verified_role)
+                res = generate_local_grounded_answer(query, permitted_passages, verified_role)
+
+            # Append strictly relevant authorized catalog docs whose title shares informative query tokens
+            try:
+                q_info = tokenize(query.lower()) - GENERIC_STOP_WORDS
+                existing_keys = {recommendation_key(l['url'], l.get('category')) for l in res.get('links', [])}
+                for item in search_catalog_candidates(query, limit=4):
+                    if len(res.get('links', [])) >= 5:
+                        break
+                    u = (item.get('url') or '').strip()
+                    if not u:
+                        continue
+                    t_tokens = tokenize(item.get('title', '').lower())
+                    if not (q_info & t_tokens):
+                        continue
+                    req_level = get_file_required_access_level(u)
+                    if req_level not in allowed_levels:
+                        continue
+                    rk = recommendation_key(u, item.get('category'))
+                    if rk not in existing_keys:
+                        existing_keys.add(rk)
+                        res['links'].append({
+                            "title": item['title'],
+                            "url": u,
+                            "category": item.get('category', 'Document'),
+                            "badge": item.get('badge', 'Related Doc'),
+                            "access_level": req_level
+                        })
+            except Exception:
+                pass
+            return res
 
     # If Stage 0 had a match and FTS5 didn't find specific passages, return canonical resource
     if registered:

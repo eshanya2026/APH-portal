@@ -28,6 +28,9 @@ try {
   CIRCULARS = [];
 }
 
+const EmergencySearch = require('./emergency_search');
+const emergencyCodes = require('./data/emergency_codes.json');
+
 const TYPOS = VOCAB.typo_fixes || {};
 const SYNONYMS = VOCAB.multilingual_synonyms || {};
 const STOP_WORDS = new Set(VOCAB.stop_words || []);
@@ -580,6 +583,9 @@ function executeSearch(query) {
       suggestions: ['HIS Login', 'Intercom Directory', 'Recent Circulars', 'List of Holidays 2026']
     };
   }
+
+  const code = EmergencySearch.topic(q);
+  if (code) return EmergencySearch.search(code, CATALOG, emergencyCodes);
 
   const isTamil = isTamilQuery(q);
 

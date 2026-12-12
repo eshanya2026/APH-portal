@@ -49,6 +49,19 @@
     .drag-handle:active {
       cursor: grabbing;
     }
+
+    /* Portal accent theme: dropdowns, scrollbars, selection & focus */
+    html { accent-color: #3B82F6; scrollbar-color: #1E40AF #0F172A; scrollbar-width: thin; }
+    ::selection { background: #2563EB; color: #ffffff; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: #0F172A; }
+    ::-webkit-scrollbar-thumb { background: #1E40AF; border-radius: 6px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3B82F6; }
+    select option { background-color: #020617; color: #F1F5F9; }
+    select option:checked, select option:hover { background: linear-gradient(#2563EB, #2563EB); color: #ffffff; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #3B82F6; outline-offset: 2px;
+    }
   </style>
 </head>
 <body class="h-full flex flex-col bg-slate-950 text-slate-100 antialiased selection:bg-blue-600 selection:text-white">

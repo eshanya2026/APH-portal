@@ -401,6 +401,33 @@ def search_passages(
 
     return results[:limit]
 
+def emergency_code_passages(phrase, access_levels, db_path=DEFAULT_DB_PATH):
+    """Return the best exact-phrase page per document before applying display limits."""
+    levels = ','.join('?' for _ in access_levels)
+    sql = f"""
+        SELECT d.title, d.category, d.badge, d.url, d.access_level, p.page_number,
+               snippet(document_pages_fts, 6, '<mark>', '</mark>', '...', 28) AS snippet_text
+        FROM document_pages_fts f
+        JOIN document_pages p ON p.page_id = f.page_id
+        JOIN documents d ON d.doc_id = p.doc_id
+        WHERE document_pages_fts MATCH ? AND d.access_level IN ({levels})
+          AND d.category != 'Committees & MOM'
+        ORDER BY rank, p.page_number
+    """
+    documents = {}
+    with get_connection(db_path) as con:
+        try:
+            for row in con.execute(sql, [f'"{phrase}"', *access_levels]):
+                if row['url'] not in documents:
+                    item = dict(row)
+                    item['page_url'] = item['url'] + f"#page={item['page_number']}"
+                    documents[item['url']] = item
+        except sqlite3.OperationalError as exc:
+            if 'no such table' not in str(exc):
+                raise
+    return list(documents.values())
+
+
 def rerank_passages(passages: List[Dict[str, Any]], query: str) -> List[Dict[str, Any]]:
     """
     Applies domain-aware ranking boosts:

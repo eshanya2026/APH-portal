@@ -333,6 +333,18 @@
             th:last-child { width: 90px; }
             .doc-link { padding: 0.4rem 0.7rem; font-size: 0.65rem; }
         }
+
+        /* Portal accent theme: dropdowns, scrollbars, selection & focus */
+        html { accent-color: var(--primary); scrollbar-color: #93C5FD var(--primary-soft); scrollbar-width: thin; }
+        ::selection { background: var(--primary); color: #ffffff; }
+        ::-webkit-scrollbar { width: 9px; height: 9px; }
+        ::-webkit-scrollbar-track { background: var(--primary-soft); }
+        ::-webkit-scrollbar-thumb { background: #93C5FD; border-radius: 6px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+        select option:checked, select option:hover { background: linear-gradient(var(--primary), var(--primary)); color: #ffffff; }
+        a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 2px solid var(--primary); outline-offset: 2px;
+        }
     </style>
 
 

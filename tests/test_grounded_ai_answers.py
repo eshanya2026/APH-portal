@@ -32,6 +32,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from server import (
     execute_search_pipeline,
+    EMERGENCY_CODES,
+    grounded_document_links,
     load_gemini_api_key,
     generate_gemini_grounded_answer,
     generate_local_grounded_answer,
@@ -167,6 +169,49 @@ class TestGroundedAIAnswersPhase34(unittest.TestCase):
     # =========================================================================
     # 3. GROUNDED ANSWER PAYLOAD & CITATION INTEGRITY
     # =========================================================================
+
+    def test_emergency_code_queries_include_related_forms(self):
+        for query in ("code blue", "show me all code blue forms"):
+            with self.subTest(query=query):
+                result = execute_search_pipeline(query, ACCESS_CLINICAL)
+                titles = [link["title"] for link in result["links"]]
+                self.assertEqual(titles.count("Code Blue Post Event Analysis Form"), 1)
+                self.assertIn("Code RRT Activation Form", titles)
+                self.assertFalse(result["auto_open"])
+
+        pink = execute_search_pipeline("code pink forms", ACCESS_STAFF)
+        self.assertIn("CHILD ABDUCTION", pink["links"][0]["title"])
+        self.assertFalse(any("Code Blue" in item["title"] for item in pink["links"]))
+        public = execute_search_pipeline("code blue", ACCESS_PUBLIC)
+        self.assertTrue(all(link.get("access_level") == ACCESS_PUBLIC for link in public["links"]))
+
+    def test_code_yellow_has_one_policy_card(self):
+        for role in (ACCESS_PUBLIC, ACCESS_CLINICAL):
+            links = execute_search_pipeline("code yellow", role)["links"]
+            self.assertEqual(len(links), 1)
+            self.assertIn("CODE YELLOW POLICY", links[0]["title"])
+
+    def test_all_emergency_codes_group_policy_copies_and_keep_distinct_forms(self):
+        for code in EMERGENCY_CODES:
+            with self.subTest(code=code):
+                files = [f"Code%20{code}%20Policy", f"CODE-{code.upper()}", f"Code {code} Activation Form"]
+                pages = [
+                    dict(title=name, page_url=f"/manuals/{name}.pdf#page={i}",
+                         page_number=i, category="Manuals & SOPs")
+                    for i, name in enumerate(files, 1)
+                ]
+                links = grounded_document_links(pages)
+                self.assertEqual([link["url"] for link in links], [pages[0]["page_url"], pages[2]["page_url"]])
+
+    def test_page_citations_share_one_document_link(self):
+        pages = [
+            dict(title="Example form", page_url=f"/forms/example.pdf#page={number}",
+                 page_number=number, snippet_text="Example excerpt")
+            for number in (4, 1)
+        ]
+        result = generate_local_grounded_answer("example form", pages, ACCESS_STAFF)
+        self.assertEqual([link["url"] for link in result["links"]], [pages[0]["page_url"]])
+        self.assertEqual(len(result["passages"]), 2)
 
     def test_09_grounded_answer_includes_passages_array(self):
         """Authorized response returns 'passages' array alongside 'answer' containing source excerpts."""

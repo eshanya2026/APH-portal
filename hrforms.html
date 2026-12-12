@@ -15,6 +15,18 @@
     .form-card {
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
+
+    /* Portal accent theme (HR purple): dropdowns, scrollbars, selection & focus */
+    html { accent-color: #9333EA; scrollbar-color: #D8B4FE #FAF5FF; scrollbar-width: thin; }
+    ::selection { background: #9333EA; color: #ffffff; }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: #FAF5FF; }
+    ::-webkit-scrollbar-thumb { background: #D8B4FE; border-radius: 6px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9333EA; }
+    select option:checked, select option:hover { background: linear-gradient(#9333EA, #9333EA); color: #ffffff; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #9333EA; outline-offset: 2px;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-['Plus_Jakarta_Sans',sans-serif] min-h-screen flex flex-col">
