@@ -1273,6 +1273,21 @@ DEPARTMENT_APPLICATIONS = {
     ]
 }
 
+def build_intercom_dept_url(query: str, matched_dept: Optional[Dict[str, Any]]) -> str:
+    """Builds the intercom.html filter URL, preferring extension numbers or specific sub-units for umbrella cards."""
+    if not matched_dept:
+        return "./intercom.html"
+    dept_label = (matched_dept.get('dept_label') or matched_dept.get('dept') or '').strip()
+    ext_in_query = re.search(r'\b(\d{3,5})\b', query or '')
+    if ext_in_query:
+        filter_val = ext_in_query.group(1)
+    elif dept_label.lower() in ('admin office', 'general', 'hospital admin', 'fourth floor') and len(matched_dept.get('extensions', [])) == 1:
+        filter_val = matched_dept['extensions'][0].get('ext') or matched_dept['extensions'][0].get('desc') or dept_label
+    else:
+        filter_val = dept_label
+    return f"./intercom.html?dept={urllib.parse.quote(str(filter_val))}" if filter_val else "./intercom.html"
+
+
 def find_intercom_department(query):
     """
     Matches any hospital department, clinic, or service from intercom.json
@@ -2407,7 +2422,7 @@ def build_grounded_prompt(user_query, candidates):
     dept_url = "./intercom.html"
     if matched_intercom:
         dept_label = matched_intercom.get('dept_label') or matched_intercom['dept']
-        dept_url = f"./intercom.html?dept={urllib.parse.quote(dept_label)}"
+        dept_url = build_intercom_dept_url(user_query, matched_intercom)
         ext_lines = "\n".join([f"  • {e['desc']}: Ext. {e['ext']}" for e in matched_intercom['extensions'][:8]])
         floor_str = f" (Floor: {matched_intercom['floor']})" if matched_intercom.get('floor') else ""
         specific_intercom_block = f"""
@@ -5444,7 +5459,7 @@ def query_gemini_ai(user_query, api_key):
 
     if matched_intercom:
         dept_label = matched_intercom.get('dept_label') or matched_intercom['dept']
-        dept_url = f"./intercom.html?dept={urllib.parse.quote(dept_label)}"
+        dept_url = build_intercom_dept_url(user_query, matched_intercom)
         dept_dir_title = f"{dept_label} Department Intercom Directory"
         dept_dir_badge = f"{dept_label} Directory"
 
@@ -5739,7 +5754,7 @@ def generate_catalog_fallback_result(query, candidates=None):
     # 1. Check if query matches any hospital department from intercom directory
     matched_dept = find_intercom_department(query)
     dept_label = (matched_dept.get('dept_label') or matched_dept['dept']) if matched_dept else ""
-    dept_url = f"./intercom.html?dept={urllib.parse.quote(dept_label)}" if dept_label else "./intercom.html"
+    dept_url = build_intercom_dept_url(query, matched_dept)
 
     # If query has telephony intent or matches a department with no catalog docs (like canteen/dietetics), return intercom result
     if matched_dept and (not candidates or is_telecom_query or any(k in q_lower for k in ['intercom', 'inercom', 'extension', 'ext', 'number', 'phone', 'call', 'contact'])):

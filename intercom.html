@@ -2215,7 +2215,8 @@
                 'dietetics': ['dietetics', 'dietician', 'dietitian', 'canteen', 'catering', 'kitchen', 'mess', 'food', 'sakthi catering', 'unavu', 'உணவு', 'சாப்பாடு'],
                 'emergency': ['emergency', 'emergency medicine', 'casualty', 'triage', 'trauma', 'er', 'ambulance', 'resuscitation', 'அவசர சிகிச்சை'],
                 'blood bank': ['blood bank', 'blood donor', 'blood component', 'blood', 'ratha vangi', 'iratha vangi', 'ரத்த வங்கி'],
-                'icu': ['icu', 'intensive care', 'critical care', 'micu', 'sicu', 'picu', 'nicu', 'pacu', 'ccu', 'ns office'],
+                'icu': ['icu', 'intensive care', 'critical care', 'micu', 'sicu', 'picu', 'nicu', 'pacu', 'ccu'],
+                'ns office': ['ns office', 'nursing superintendent', 'nursing', 'செவிலியர்'],
                 'pharmacy': ['pharmacy', 'drug', 'dispensing', 'medicine', 'medical shop', 'marunthagam', 'marunthu', 'மருந்தகம்'],
                 'it': ['it', 'hardware', 'software', 'network', 'computer', 'kanini', 'helpdesk', 'internet', 'system', 'கணினி'],
                 'radiology': ['radiology', 'x-ray', 'xray', 'mri', 'ct scan', 'usg', 'ultrasound', 'scan', 'imaging', 'எக்ஸ்ரே', 'ஸ்கேன்'],
@@ -2347,6 +2348,13 @@
                         }
                     }
 
+                    const hasExtMatchInCard = Boolean(extNum) && Array.from(c.querySelectorAll('tbody tr, tr')).some((r, i) => {
+                        if (i === 0) return false;
+                        const tdExt = r.children[0];
+                        const val = r.getAttribute('data-ext') || (tdExt ? tdExt.innerText.trim() : '');
+                        return val === extNum || val.includes(extNum);
+                    });
+
                     let visibleRows = 0;
                     c.querySelectorAll('tbody tr, tr').forEach((r, i) => {
                         if (i === 0) return; // table header
@@ -2388,9 +2396,10 @@
                                     break;
                                 }
                             }
-                            // If whole card matches (and not umbrella card like 'admin office' or 'general')
+                            // If whole card matches (and not umbrella card, unless user explicitly searched the full umbrella card name)
                             const isUmbrellaCard = ['admin office', 'general', 'hospital admin', 'fourth floor'].includes(deptLower.trim());
-                            if (!isRowMatch && isCardDeptMatch && !isUmbrellaCard && !extNum) {
+                            const isExactUmbrellaQuery = q.toLowerCase().trim() === deptLower.trim();
+                            if (!isRowMatch && isCardDeptMatch && (!isUmbrellaCard || isExactUmbrellaQuery) && !extNum) {
                                 isRowMatch = true;
                             }
                         }
@@ -2416,6 +2425,13 @@
                             if (!firstMatchedElement) {
                                 firstMatchedElement = r;
                             }
+                        } else if (hasExtMatchInCard) {
+                            r.style.display = '';
+                            r.classList.remove('highlighted-row');
+                            tdExt.innerHTML = escapeHtml(origExt);
+                            tdDesc.innerHTML = escapeHtml(origDesc);
+                            visibleRows++;
+                            totalVisibleExts++;
                         } else {
                             r.style.display = 'none';
                             r.classList.remove('highlighted-row');

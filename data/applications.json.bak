@@ -1,0 +1,13 @@
+[
+  {
+    "name": "INCIDENT REPORTING APPLICATION",
+    "url": "https://inc.mapims.edu.in",
+    "section": "core",
+    "category": "",
+    "meta": "",
+    "badge": "",
+    "logo": "/uploads/incident.png",
+    "active": true,
+    "order": 3
+  }
+]
