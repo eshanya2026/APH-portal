@@ -683,7 +683,7 @@
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Portal Section</label>
-          <select id="app-section" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
+          <select id="app-section" onchange="updateAppOrderHint()" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-blue-500">
             <option value="inhouse">In-House Developed Applications (card with category &amp; subtitle)</option>
             <option value="core">Core Enterprise Systems (logo tile under search bar)</option>
           </select>
@@ -1864,7 +1864,7 @@
                 <span class="drag-handle p-1 text-slate-500 hover:text-blue-400 rounded hover:bg-slate-800 transition-colors" title="Drag row to reorder position">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 8h16M4 16h16" /></svg>
                 </span>
-                <input type="number" min="1" max="${applicationsData.length}" value="${idx + 1}" onchange="setApplicationPosition(${idx}, this.value)" onclick="this.select()" class="w-11 px-1 py-0.5 bg-slate-950 border border-slate-700 rounded-md text-[11px] font-mono font-bold text-slate-200 text-center focus:outline-none focus:border-blue-500" title="Type a position number to move this application">
+                <input type="number" min="1" value="${item.order != null ? item.order : ''}" placeholder="End" onchange="setApplicationPosition(${idx}, this.value)" onclick="this.select()" class="w-12 px-1 py-0.5 bg-slate-950 border border-slate-700 rounded-md text-[11px] font-mono font-bold text-slate-200 text-center focus:outline-none focus:border-blue-500" title="Enter portal position (e.g. 4 = after M-PACS, 5 = after Ticketing)">
                 <div class="flex flex-col ml-0.5">
                   <button type="button" onclick="moveItem('applications', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="text-[9px] text-slate-500 hover:text-white disabled:opacity-20 leading-none py-0.5 cursor-pointer" title="Move Up">▲</button>
                   <button type="button" onclick="moveItem('applications', ${idx}, 1)" ${idx === applicationsData.length - 1 ? 'disabled' : ''} class="text-[9px] text-slate-500 hover:text-white disabled:opacity-20 leading-none py-0.5 cursor-pointer" title="Move Down">▼</button>
@@ -1919,6 +1919,15 @@
       }
     }
 
+    function updateAppOrderHint() {
+      const sec = document.getElementById('app-section').value;
+      const hint = document.getElementById('app-order-hint');
+      if (!hint) return;
+      hint.textContent = sec === 'core'
+        ? 'Built-in: 1=HIS, 2=PruWorks HRMS, 3=M-PACS, 4=Ticketing, 5=MRD. Enter 4 for after M-PACS, 5 for after Ticketing.'
+        : 'Built-in: 1=Pathology Barcode, 2=Eye Camp-25, 3=Counselling & ICU, 4=LineLoom, 5=Master Health Checkup, 6=Checklist. Leave empty for end.';
+    }
+
     function openApplicationModal(idx) {
       const item = idx >= 0 ? applicationsData[idx] : null;
       document.getElementById('modal-application-title').textContent = item ? 'Edit Application' : 'Add Application';
@@ -1933,10 +1942,9 @@
       document.getElementById('app-logo-size').value = item?.logoSize || 'large';
       document.getElementById('app-active').checked = item ? item.active !== false : true;
       const orderInput = document.getElementById('app-order');
-      const maxPos = applicationsData.length + (item ? 0 : 1);
-      orderInput.max = maxPos;
-      orderInput.value = item ? idx + 1 : '';
-      document.getElementById('app-order-hint').textContent = `1 = first, ${maxPos} = last.${item ? '' : ' Leave empty to add at the end.'}`;
+      orderInput.removeAttribute('max');
+      orderInput.value = (item && item.order != null && item.order !== '') ? item.order : '';
+      updateAppOrderHint();
       resetUploadField('app-logo-input', 'app-logo-status', "PNG, JPG, WEBP or GIF. Leave empty to show the application's initials.");
       updateAppLogoPreview();
       openModal('modal-application');
@@ -1981,15 +1989,21 @@
         active: document.getElementById('app-active').checked
       };
 
+      const rawPos = parseInt(document.getElementById('app-order').value, 10);
+      item.order = (Number.isFinite(rawPos) && rawPos >= 1) ? rawPos : null;
+
       const backup = applicationsData.map(a => ({ ...a }));
       const isEdit = idx >= 0 && idx < applicationsData.length;
-      if (isEdit) applicationsData.splice(idx, 1);
-      const rawPos = parseInt(document.getElementById('app-order').value, 10);
-      const insertAt = Number.isFinite(rawPos)
-        ? Math.min(Math.max(rawPos, 1), applicationsData.length + 1) - 1
-        : (isEdit ? idx : applicationsData.length);
-      applicationsData.splice(insertAt, 0, item);
-      renumberApplications();
+      if (isEdit) {
+        applicationsData[idx] = item;
+      } else {
+        applicationsData.push(item);
+      }
+      applicationsData.sort((a, b) => {
+        const oa = (a.order != null && a.order !== '') ? Number(a.order) : Infinity;
+        const ob = (b.order != null && b.order !== '') ? Number(b.order) : Infinity;
+        return oa - ob;
+      });
 
       try {
         await saveCmsData('applications', applicationsData);
@@ -2031,23 +2045,32 @@
       renderApplicationsTable();
     }
 
-    // Keep each application's "order" field equal to its 1-based list position
+    // Preserve explicit portal position numbers
     function renumberApplications() {
-      applicationsData.forEach((a, i) => { a.order = i + 1; });
+      // Keep explicit user-chosen portal positions (e.g. 4 = after M-PACS, 5 = after Ticketing)
     }
 
     function setApplicationPosition(idx, value) {
-      const total = applicationsData.length;
-      let pos = parseInt(value, 10);
-      if (!Number.isFinite(pos)) { renderApplicationsTable(); return; }
-      pos = Math.min(Math.max(pos, 1), total);
-      if (pos - 1 === idx) { renderApplicationsTable(); return; }
-      const [moved] = applicationsData.splice(idx, 1);
-      applicationsData.splice(pos - 1, 0, moved);
-      renumberApplications();
+      const trimmed = String(value || '').trim();
+      if (!trimmed) {
+        applicationsData[idx].order = null;
+        renderApplicationsTable();
+        markOrderChanged('applications');
+        showToast(`"${applicationsData[idx].name}" set to appear at the end. Click 'Save Changes' to update portal.`);
+        return;
+      }
+      const pos = parseInt(trimmed, 10);
+      if (!Number.isFinite(pos) || pos < 1) { renderApplicationsTable(); return; }
+      const movedName = applicationsData[idx].name;
+      applicationsData[idx].order = pos;
+      applicationsData.sort((a, b) => {
+        const oa = (a.order != null && a.order !== '') ? Number(a.order) : Infinity;
+        const ob = (b.order != null && b.order !== '') ? Number(b.order) : Infinity;
+        return oa - ob;
+      });
       renderApplicationsTable();
       markOrderChanged('applications');
-      showToast(`"${moved.name}" moved to position #${pos}. Click 'Save Changes' to update portal.`);
+      showToast(`"${movedName}" set to portal position #${pos}. Click 'Save Changes' to update portal.`);
     }
 
     function sortApplications(mode) {

@@ -3618,6 +3618,15 @@
     "hubPage": "./manuals.html"
   },
   {
+    "title": "STAFF FEEDBACK",
+    "url": "https://staff.feedback.mapims.edu.in/feedback/general",
+    "canonicalUrl": "https://staff.feedback.mapims.edu.in/feedback/general",
+    "category": "Core Systems",
+    "description": "Core Systems System Hospital Application",
+    "badge": "System",
+    "hubPage": "./index.html#core-systems"
+  },
+  {
     "title": "Incident reporting application is live",
     "url": "https://inc.mapims.edu.in/login",
     "canonicalUrl": "https://inc.mapims.edu.in/login",

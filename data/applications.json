@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "name": "STAFF FEEDBACK",
+    "url": "https://staff.feedback.mapims.edu.in/feedback/general",
+    "section": "core",
+    "category": "",
+    "meta": "",
+    "badge": "",
+    "logo": "/uploads/feedback_logo.png",
+    "logoSize": "large",
+    "active": true,
+    "order": 3
+  }
+]
