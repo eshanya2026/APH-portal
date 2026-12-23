@@ -2674,25 +2674,6 @@
           </div>
         </a>
 
-        <!-- 9. Portal Admin -->
-        <a href="./admin"
-          class="group/tile flex items-center gap-2 p-2 rounded-xl bg-slate-50 hover:bg-blue-50/80 dark:bg-slate-800/60 dark:hover:bg-blue-950/30 border border-slate-200/70 dark:border-slate-700/70 hover:border-blue-300 dark:hover:border-blue-700 shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5"
-          title="Portal Administrative Management" aria-label="Portal Admin">
-          <div
-            class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm group-hover/tile:scale-105 transition-transform">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round"
-                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
-          </div>
-          <div class="flex flex-col min-w-0">
-            <span
-              class="text-[11px] font-bold text-slate-800 dark:text-slate-200 group-hover/tile:text-blue-600 truncate leading-tight">Portal
-              Admin</span>
-            <span class="text-[9px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5">Edit Content</span>
-          </div>
-        </a>
-
       </div>
 
       <!-- Panel Footer -->
@@ -4382,6 +4363,23 @@
         }
       },
       {
+        id: 'section-quick-help',
+        title: 'Quick Help & Contacts',
+        url: './index.html#feedback',
+        description: 'Employee Help Desk: report an issue, submit a suggestion, or contact hospital support teams',
+        category: 'Employee Help Desk',
+        categoryTab: null,
+        sectionId: 'feedback',
+        highlightId: 'feedback',
+        badge: 'Quick Help',
+        match: function (q) {
+          const ql = q.toLowerCase().trim();
+          if (/\b(need\s*help|quick\s*help|help\s*desk|helpdesk|contact\s*support|support\s*team)\b/i.test(ql)) return true;
+          if (/^(help|contacts?)$/i.test(ql)) return true;
+          return false;
+        }
+      },
+      {
         id: 'doc-staff-email-dir',
         title: 'Official Staff Email Directory',
         url: 'http://192.168.101.75:3000/files/email.pdf',
@@ -5777,8 +5775,8 @@
         badge: 'Safety Incident',
         match: function (q) {
           const ql = q.toLowerCase().trim();
-          if (/\bincident\s*(report\s*)?(form)?\b/i.test(ql)) return true;
-          if (/(நிகழ்வு\s*அறிக்கை|விபத்து\s*அறிக்கை)/.test(ql)) return true;
+          if (/\bincident\s*(report\s*)?form\b/i.test(ql)) return true;
+          if (/(நிகழ்வு\s*அறிக்கை\s*படிவம்|விபத்து\s*அறிக்கை\s*படிவம்)/.test(ql)) return true;
           return false;
         }
       },
@@ -6498,6 +6496,15 @@
           isSection: true,
           onclick: "navigateToPageSection('quality', null, 'quality', '📍 Switched to Quality Manuals!'); return false;",
           badge: 'Accreditation'
+        };
+      }
+
+      // Quick Help & Contacts
+      if (u.includes('#feedback') || t.includes('quick help')) {
+        return {
+          isSection: true,
+          onclick: "navigateToPageSection('feedback', null, 'feedback', '📍 Scrolled to Quick Help & Contacts!'); return false;",
+          badge: 'Quick Help'
         };
       }
 
@@ -7956,16 +7963,16 @@
       const links = Array.isArray(result.links) ? result.links : [];
       const suggestions = Array.isArray(result.suggestions) ? result.suggestions : [];
 
-      // Check for Direct Document Action OR backend-detected Application (e.g. Ticketing, MHC, Checklists, CMS Apps)
+      // Check for Direct Document Action OR backend-detected Application (App always takes priority over PDF form)
       const matchedDirect = directAction || detectDirectDocumentAction(query);
-      const appFallbackBanner = (!matchedDirect && result.is_app && (result.auto_open_url || (links[0] && links[0].url))) ? {
+      const appFallbackBanner = (result.is_app && (result.auto_open_url || (links[0] && links[0].url))) ? {
         title: result.auto_open_title || (links[0] && links[0].title) || 'Hospital Application',
         url: result.auto_open_url || (links[0] && links[0].url),
         category: (links[0] && links[0].category) || 'Hospital Application',
         description: 'Open this application directly in a new tab',
         badge: (links[0] && links[0].badge) || 'Application'
       } : null;
-      const bannerTarget = matchedDirect || appFallbackBanner;
+      const bannerTarget = (result.is_app && appFallbackBanner) ? appFallbackBanner : (matchedDirect || appFallbackBanner);
       let directBannerHtml = '';
       if (bannerTarget) {
         const u = bannerTarget.url || '';

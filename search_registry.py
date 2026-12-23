@@ -2099,7 +2099,20 @@ HOSPITAL_VOCABULARY = set([
     # Applications & Systems
     'his', 'backbone', 'aosta', 'hrms', 'pruworks', 'pacs', 'medsynapse',
     'mrd', 'mhc', 'lineloom', 'barcode', 'counselling', 'counseling', 'eyecamp', 'gencl',
-    'ticketing', 'checklist',
+    'ticketing', 'checklist', 'checklists', 'incident', 'reporting', 'feedback',
+    'recent', 'latest', 'newest', 'manual', 'manuals', 'committee', 'committees',
+    'circular', 'circulars', 'announcement', 'announcements', 'quality',
+    'holiday', 'holidays', 'festival', 'festivals', 'pongal', 'diwali', 'christmas',
+    'yellow', 'violet', 'orange', 'pink', 'blue', 'black', 'purple',
+    'package', 'packages', 'health', 'checkup', 'book', 'booking', 'raise', 'report',
+    'cardiology', 'surgery', 'orthopaedic', 'orthopedic', 'gynaecology', 'gynecology',
+    'radiology', 'pathology', 'biochemistry', 'microbiology', 'dialysis', 'casualty',
+    'intercom', 'extension', 'directory', 'department', 'number', 'needle', 'hygiene',
+    # Common English words that must never be fuzzy-rewritten (e.g. need -> needle)
+    'need', 'want', 'help', 'have', 'here', 'there', 'their', 'this', 'that', 'with', 'from',
+    'what', 'when', 'where', 'which', 'whom', 'whose', 'many', 'much', 'more', 'most', 'some',
+    'give', 'show', 'find', 'list', 'tell', 'make', 'take', 'know', 'work', 'time', 'date',
+    'year', 'week', 'days', 'line', 'call', 'user', 'role', 'link', 'page', 'desk', 'ward', 'room',
     # App Descriptors & Actions
     'open', 'launch', 'login', 'portal', 'workstation', 'viewer', 'software',
     'application', 'webapplication', 'website', 'system', 'access',
@@ -2251,7 +2264,30 @@ TYPO_FIXES = {
     'systm': 'system',
     'emial': 'email',
     'maill': 'mail',
-    'cuug': 'cug'
+    'cuug': 'cug',
+    'manusla': 'manuals',
+    'manula': 'manual',
+    'manuls': 'manuals',
+    'hoilday': 'holiday',
+    'hloday': 'holiday',
+    'hoiday': 'holiday',
+    'incidnet': 'incident',
+    'incedent': 'incident',
+    'committe': 'committee',
+    'comitee': 'committee',
+    'checklits': 'checklists',
+    'checlist': 'checklist',
+    'pakage': 'package',
+    'pakages': 'packages',
+    'festivl': 'festival',
+    'recnt': 'recent',
+    'latst': 'latest',
+    'frms': 'forms',
+    'voilate': 'violet',
+    'voilet': 'violet',
+    'yelow': 'yellow',
+    'satff': 'staff',
+    'staf': 'staff'
 }
 
 def fuzzy_normalize_token(token: str) -> str:
@@ -2270,7 +2306,7 @@ def fuzzy_normalize_token(token: str) -> str:
     if not candidates:
         return t
 
-    cutoff = 0.82 if len(t) <= 4 else (0.76 if len(t) <= 6 else 0.74)
+    cutoff = 0.78 if len(t) <= 4 else (0.75 if len(t) <= 6 else 0.72)
     matches = difflib.get_close_matches(t, candidates, n=1, cutoff=cutoff)
     if matches:
         return matches[0]

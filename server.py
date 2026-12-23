@@ -4853,6 +4853,143 @@ def resolve_year_circular_query(query: str, verified_role: str = ACCESS_PUBLIC) 
         "grounding_status": "GROUNDED_CATALOG"
     }
 
+def resolve_it_issue_not_working_query(query: str) -> Optional[Dict[str, Any]]:
+    """
+    Handles queries reporting that any hospital application, software, or hardware is not working / down / broken,
+    suggesting IT Software Support (Ext: 2228) or IT Hardware Support (Ext: 2227) and the Ticketing Desk.
+    """
+    if not query:
+        return None
+    q_lower = query.lower().strip()
+    is_issue = any(k in q_lower for k in [
+        'not working', 'not opening', 'not loading', 'stopped working', 'is down',
+        'down', 'issue', 'problem', 'error', 'bug', 'crash', 'crashing', 'hang',
+        'hanging', 'slow', 'unable to open', 'cant open', "can't open", 'cannot open',
+        'broken', 'fault', 'repair'
+    ])
+    if not is_issue:
+        return None
+
+    is_hardware = any(k in q_lower for k in [
+        'hardware', 'printer', 'print', 'scanner', 'scan', 'monitor', 'screen',
+        'keyboard', 'mouse', 'cpu', 'desktop', 'computer', 'pc', 'laptop',
+        'ups', 'cable', 'lan', 'wifi', 'wi-fi', 'network', 'internet', 'biometric', 'barcode'
+    ])
+    is_software_or_app = any(k in q_lower for k in [
+        'app', 'application', 'software', 'portal', 'website', 'site', 'system',
+        'his', 'pacs', 'medsynapse', 'hrms', 'pruworks', 'mrd', 'lineloom', 'mhc',
+        'checklist', 'incident', 'feedback', 'login', 'password'
+    ])
+
+    if not (is_hardware or is_software_or_app):
+        return None
+
+    if is_hardware and not is_software_or_app:
+        answer = (
+            "For **hardware, computer, printer, scanner, or network issues**, contact **IT Hardware Support at Ext: 2227** (or **2226**). "
+            "You can also raise a job order on the **Ticketing & Maintenance Desk** (http://www.mapimshis.com/mapims/)."
+        )
+        links = [
+            {"title": "IT Hardware Support (Ext: 2227)", "url": "./intercom.html?dept=2227", "category": "IT Support", "badge": "Ext: 2227"},
+            {"title": "Ticketing & Maintenance Desk", "url": "http://www.mapimshis.com/mapims/", "category": "IT & Maintenance", "badge": "Application"},
+            {"title": "System Request Form", "url": "http://192.168.101.75:3000/files/SYSTEM%20REQUEST%20FORM.pdf", "category": "IT Forms", "badge": "IT Form"}
+        ]
+        suggestions = ["IT Hardware Support Ext: 2227", "Ticketing & Maintenance Desk", "IT Software Support Ext: 2228"]
+    elif is_software_or_app and not is_hardware:
+        answer = (
+            "If an **application or software is not working**, contact **IT Software Support at Ext: 2228** (and for any hardware issue, call **Ext: 2227**). "
+            "You can also lodge a ticket on the **Ticketing & Maintenance Desk** (http://www.mapimshis.com/mapims/)."
+        )
+        links = [
+            {"title": "IT Software Support (Ext: 2228)", "url": "./intercom.html?dept=2228", "category": "IT Support", "badge": "Ext: 2228"},
+            {"title": "Ticketing & Maintenance Desk", "url": "http://www.mapimshis.com/mapims/", "category": "IT & Maintenance", "badge": "Application"},
+            {"title": "IT Hardware Support (Ext: 2227)", "url": "./intercom.html?dept=2227", "category": "IT Support", "badge": "Ext: 2227"}
+        ]
+        suggestions = ["IT Software Support Ext: 2228", "IT Hardware Support Ext: 2227", "Ticketing & Maintenance Desk"]
+    else:
+        answer = (
+            "For **application/software issues**, contact **IT Software Support at Ext: 2228**. "
+            "For **hardware/computer/printer/network issues**, contact **IT Hardware Support at Ext: 2227** (or **2226**). "
+            "You can also raise a ticket on the **Ticketing & Maintenance Desk** (http://www.mapimshis.com/mapims/)."
+        )
+        links = [
+            {"title": "IT Software Support (Ext: 2228)", "url": "./intercom.html?dept=2228", "category": "IT Support", "badge": "Ext: 2228"},
+            {"title": "IT Hardware Support (Ext: 2227)", "url": "./intercom.html?dept=2227", "category": "IT Support", "badge": "Ext: 2227"},
+            {"title": "Ticketing & Maintenance Desk", "url": "http://www.mapimshis.com/mapims/", "category": "IT & Maintenance", "badge": "Application"}
+        ]
+        suggestions = ["IT Software Support Ext: 2228", "IT Hardware Support Ext: 2227", "Ticketing & Maintenance Desk"]
+
+    return {
+        "answer": answer,
+        "links": links,
+        "suggestions": suggestions,
+        "auto_open": False,
+        "auto_open_url": None,
+        "auto_open_title": None,
+        "is_app": False,
+        "grounding_status": "IT_ISSUE_SUPPORT"
+    }
+
+
+def resolve_list_all_applications_query(query: str) -> Optional[Dict[str, Any]]:
+    """
+    Answers queries asking how many applications exist or requesting the full list of
+    hospital applications (built-in + live CMS-managed applications) with their URLs.
+    """
+    if not query:
+        return None
+    q_lower = query.lower().strip()
+    asks_app_list = (
+        any(k in q_lower for k in [
+            'how many app', 'how many application', 'all application', 'all applications',
+            'list application', 'list of application', 'list apps', 'list of apps',
+            'show all app', 'available app', 'what application', 'which application',
+            'portal application', 'portal applications', 'hospital application', 'hospital applications'
+        ]) or
+        (any(w in q_lower for w in ['how many', 'list', 'all', 'show all', 'total']) and any(w in q_lower for w in ['application', 'applications', 'apps']))
+    )
+    if not asks_app_list:
+        return None
+
+    apps = []
+    seen_urls = set()
+
+    def _add_app(title: str, url: str, category: str, badge: str):
+        u = (url or '').strip()
+        t = (title or '').strip()
+        if not u or not t or not (u.startswith('http://') or u.startswith('https://')):
+            return
+        uk = u.lower().rstrip('/')
+        if uk in seen_urls:
+            return
+        seen_urls.add(uk)
+        apps.append({"title": t, "url": u, "category": category, "badge": badge})
+
+    # 1. Built-in Core & In-House Applications (from PORTAL_APP_URLS)
+    for u, t in PORTAL_APP_URLS.items():
+        if u.startswith('http://') or u.startswith('https://'):
+            _add_app(t, u, "Hospital Application", "System")
+
+    # 2. Live CMS-managed Applications (from data/applications.json)
+    for ca in CMS_APPLICATIONS:
+        _add_app(ca.get('title', ''), ca.get('url', ''), ca.get('category', 'Hospital Application'), ca.get('badge', 'Application'))
+
+    total = len(apps)
+    summary_list = ", ".join(f"**{a['title']}**" for a in apps)
+    answer = f"There are **{total} hospital applications** available on the portal: {summary_list}. Click any application below to open it."
+
+    return {
+        "answer": answer,
+        "links": apps,
+        "suggestions": [a['title'] for a in apps[:4]],
+        "auto_open": False,
+        "auto_open_url": None,
+        "auto_open_title": None,
+        "is_app": False,
+        "grounding_status": "PORTAL_APPLICATIONS_LIST"
+    }
+
+
 def resolve_latest_or_new_cms_query(query: str) -> Optional[Dict[str, Any]]:
     """
     Answers queries about the latest / newly posted Committees, Manuals, Forms (with NEW badge),
@@ -5092,6 +5229,22 @@ def resolve_cms_live_match(query: str, verified_role: str = ACCESS_PUBLIC) -> Op
         if title_hit_count >= 2:
             score += 30
 
+        # Guard: Do not match a multi-word CMS title (like 'STAFF FEEDBACK') on a single generic word (like 'staff')
+        generic_title_words = {
+            'staff', 'hospital', 'patient', 'clinical', 'general', 'common', 'admin',
+            'portal', 'system', 'app', 'application', 'form', 'forms', 'report', 'reporting',
+            'service', 'services', 'care', 'unit', 'desk', 'hub'
+        }
+        non_generic_title_words = [w for w in title_tokens if w not in generic_title_words]
+        if len(title_tokens) >= 2 and non_generic_title_words and title_hit_count == 1:
+            matched_only_generic = all(
+                qt in generic_title_words
+                for qt in informative_tokens
+                if qt in title_tokens or (len(qt) >= 4 and qt in title_lower) or (len(qt) >= 4 and any(SequenceMatcher(None, qt, tt).ratio() >= 0.80 for tt in title_tokens if len(tt) >= 4))
+            )
+            if matched_only_generic:
+                score = 0
+
         if score > best_score:
             best_score = score
             best_item = item
@@ -5139,8 +5292,6 @@ def resolve_cms_live_match(query: str, verified_role: str = ACCESS_PUBLIC) -> Op
                 related_form_titles.append(cand['title'])
                 if len(related_form_titles) >= 2:
                     break
-
-    links.append({"title": "Portal Hub", "url": hub_url, "category": "Navigation", "badge": "Hub"})
 
     if is_app:
         if related_form_titles:
@@ -5359,6 +5510,10 @@ def execute_search_pipeline(query: str, verified_role: str = ACCESS_PUBLIC) -> D
     Stage 2: Knowledge Retrieval (SQLite FTS5 Full-Text Index with Pre-Search RBAC + Gemini Grounding)
     Stage 3: Catalog Fallback (Semantic keyword scoring & disambiguation)
     """
+    # Normalize common hospital/portal spelling mistakes across all pipeline stages
+    raw_query = query
+    query = fuzzy_normalize_query(query).strip() or raw_query
+
     # 0a. Month-specific Minutes of Meeting (MOM) Resolution FIRST
     month_mom_res = resolve_month_mom_query(query, verified_role)
     if month_mom_res:
@@ -5386,6 +5541,16 @@ def execute_search_pipeline(query: str, verified_role: str = ACCESS_PUBLIC) -> D
         telecom_res["auto_open_title"] = None
         telecom_res["is_app"] = False
         return telecom_res
+
+    # 0c-1. List all / Count Hospital Applications (built-in + CMS)
+    all_apps_res = resolve_list_all_applications_query(query)
+    if all_apps_res:
+        return all_apps_res
+
+    # 0c-1b. Application / Software / Hardware Not Working -> IT Support (2228 / 2227)
+    it_issue_res = resolve_it_issue_not_working_query(query)
+    if it_issue_res:
+        return it_issue_res
 
     # 0c-2. Latest / NEW Committees, Manuals, Forms, Circulars & Quality Updates
     latest_cms_res = resolve_latest_or_new_cms_query(query)
@@ -6647,6 +6812,51 @@ def generate_catalog_fallback_result(query, candidates=None):
                 {"title": "Consent Forms Vault", "url": "./consent.html", "category": "Forms Vault", "badge": "Forms Vault"}
             ],
             "suggestions": ["General Consent for Admission", "Informed Consent Form", "Consent Forms Vault"]
+        }
+
+    # Quick Help & Contacts / General Help Desk
+    if any(k in q_lower for k in ['need help', 'quick help', 'help desk', 'helpdesk', 'contact support', 'support team']) or q_lower.strip() in ('help', 'contacts', 'contact'):
+        answer = (
+            "For assistance, issues, or suggestions, use **Quick Help & Contacts** on the portal (#feedback). "
+            "You can also raise a maintenance/IT job order on the **Ticketing & Maintenance Desk** (http://www.mapimshis.com/mapims/), "
+            "call IT Support (Ext: 2226 / 2228), or look up any department in the **Hospital Intercom Directory**."
+        )
+        return {
+            "answer": answer,
+            "links": [
+                {"title": "Quick Help & Contacts", "url": "./index.html#feedback", "category": "Employee Help Desk", "badge": "Quick Help"},
+                {"title": "Ticketing & Maintenance Desk", "url": "http://www.mapimshis.com/mapims/", "category": "IT & Maintenance", "badge": "Application"},
+                {"title": "Hospital Intercom Directory", "url": "./intercom.html", "category": "Staff Directory", "badge": "Directory"}
+            ],
+            "suggestions": ["Quick Help & Contacts", "IT Intercom: 2226 / 2228", "Ticketing & Maintenance Desk"],
+            "auto_open": False,
+            "auto_open_url": None,
+            "auto_open_title": None,
+            "is_app": False,
+            "grounding_status": "PORTAL_QUICK_HELP"
+        }
+
+    # Add / Onboard / Recruit New Staff (Application + Forms)
+    if any(k in q_lower for k in ['add staff', 'new staff', 'hire staff', 'recruit staff', 'add employee', 'new employee', 'staff joining', 'staff onboarding']):
+        answer = (
+            "To add or onboard new staff: use the **PruWorks HRMS Portal** (https://mapims-hrms.tecvinesolutions.com) for employee onboarding, attendance, and payroll. "
+            "For recruitment/joining forms, download the **Non-Teaching Staff Application Form** or **Teaching Faculty Application & Appraisal Form**, "
+            "and submit the **New HIS User Request Form** to IT (Ext: 2228) if the staff member needs HIS login credentials."
+        )
+        return {
+            "answer": answer,
+            "links": [
+                {"title": "PruWorks HRMS Portal", "url": "https://mapims-hrms.tecvinesolutions.com", "category": "HR & Payroll", "badge": "Application"},
+                {"title": "Non-Teaching Staff Application Form", "url": "http://192.168.101.75:3000/files/Non%20Teaching.pdf", "category": "HR Forms", "badge": "HR Form"},
+                {"title": "Teaching Faculty Application & Appraisal Form", "url": "http://192.168.101.75:3000/files/Teaching.pdf", "category": "HR Forms", "badge": "HR Form"},
+                {"title": "New HIS User Request Form", "url": "http://192.168.101.75:3000/files/His%20User%20Creation.pdf", "category": "IT Forms", "badge": "IT Form"}
+            ],
+            "suggestions": ["PruWorks HRMS Portal", "Non-Teaching Staff Application Form", "New HIS User Request Form"],
+            "auto_open": False,
+            "auto_open_url": None,
+            "auto_open_title": None,
+            "is_app": False,
+            "grounding_status": "HR_STAFF_ONBOARDING"
         }
 
     if not candidates:
