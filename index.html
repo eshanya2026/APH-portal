@@ -1081,13 +1081,6 @@
             <span class="text-slate-500">Cycle 2026–2027</span>
           </p>
         </div>
-        <div class="flex items-center gap-2 self-start md:self-auto">
-          <span class="text-xs sm:text-sm font-medium text-slate-600">Quality Indicator Score:</span>
-          <span
-            class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-extrabold border border-emerald-300">
-            98.4% Compliant
-          </span>
-        </div>
       </div>
       <div class="h-0.5 w-full bg-slate-200/80 mt-4"></div>
     </div>
@@ -6272,6 +6265,10 @@
       const isTelecom = /\b(intercom|inercom|intercoms|extension|extensions|ext|exts|call|calling|calls|phone|phones|telephone|telephones|tholaipesi|tholaipasi|inaippu|inaippugal|azhaippu|alaippu|koopidu|pesa|en|yenn|dial|dialing)\b/i.test(q) ||
         /(தொலைபேசி|இணைப்பு|இணைப்புகள்|அழைப்பு|அழைப்புகள்|எண்|எண்கள்|போன்|கால்|கூப்பிடு|பேசு|தொடர்பு|இன்டர்காம்|எக்ஸ்டென்ஷன்)/.test(q);
       if (isTelecom) return null;
+
+      // Guard: If user reports an app/hardware is not working / down / broken, show IT support guidance first instead of auto-launching the broken app
+      const isIssueReport = /\b(not\s*working|not\s*opening|not\s*loading|stopped\s*working|is\s*down|down|issue|problem|error|bug|crash|crashing|hang|hanging|unable\s*to\s*open|can'?t\s*open|cannot\s*open|broken|fault|repair)\b/i.test(q);
+      if (isIssueReport) return null;
 
       const normQ = fuzzyNormalizeQuery(q);
       for (const action of DIRECT_DOCUMENT_ACTIONS) {
