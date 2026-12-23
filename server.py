@@ -728,8 +728,118 @@ def load_cms_live_items() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     return live_items, cms_apps
 
 
+CMS_RECENT_UPDATES_PATH = os.path.join(BASE_DIR, 'data', 'cms_recent_updates.json')
+CMS_RECENT_UPDATES: List[Dict[str, Any]] = []
+
+
+def _extract_cms_items_flat(cms_type: str, payload: Any) -> List[Dict[str, str]]:
+    """Normalizes any CMS payload (list or dict) into a flat list of {title, url, category, badge}."""
+    items: List[Dict[str, str]] = []
+    if cms_type == 'manuals' and isinstance(payload, dict):
+        for cat_key, arr in payload.items():
+            if not isinstance(arr, list):
+                continue
+            edition = "NABH 5th Edition" if str(cat_key).startswith("5") else "NABH 6th Edition"
+            for entry in arr:
+                if not isinstance(entry, dict):
+                    continue
+                t = (entry.get('title') or '').strip()
+                u = (entry.get('url') or '').strip()
+                if t and u:
+                    items.append({"title": f"{t} ({edition})", "url": u, "category": "Manuals & SOPs", "badge": "NEW Manual", "is_new": bool(entry.get('isNew'))})
+    elif cms_type in ('common-forms', 'consent-forms', 'hr-forms', 'it-forms') and isinstance(payload, dict):
+        cat_map = {
+            'common-forms': 'Common Forms',
+            'consent-forms': 'Consent Forms',
+            'hr-forms': 'HR Forms',
+            'it-forms': 'IT Forms',
+        }
+        for entry in payload.get('forms', []):
+            if not isinstance(entry, dict):
+                continue
+            t = (entry.get('name') or entry.get('title') or '').strip()
+            u = (entry.get('url') or '').strip()
+            if t and u:
+                items.append({"title": t, "url": u, "category": cat_map.get(cms_type, 'Forms'), "badge": "NEW", "is_new": bool(entry.get('isNew'))})
+    elif isinstance(payload, list):
+        for entry in payload:
+            if not isinstance(entry, dict):
+                continue
+            if cms_type == 'applications':
+                if entry.get('active') is False:
+                    continue
+                t = (entry.get('name') or entry.get('title') or '').strip()
+                u = (entry.get('url') or '').strip()
+                cat = (entry.get('category') or 'Portal Application').strip()
+                badge = (entry.get('badge') or 'Application').strip()
+            elif cms_type == 'announcements':
+                if entry.get('active') is False:
+                    continue
+                t = (entry.get('message') or entry.get('title') or entry.get('text') or '').strip()
+                u = (entry.get('linkUrl') or entry.get('url') or entry.get('link') or './index.html').strip()
+                cat = 'Announcements'
+                badge = (entry.get('badge') or 'Notice').strip()
+            else:
+                t = (entry.get('title') or '').strip()
+                u = (entry.get('url') or '').strip()
+                cat = 'Committees & MOM'
+                badge = 'NEW Committee'
+            if t and u:
+                items.append({"title": t, "url": u, "category": cat, "badge": badge, "is_new": bool(entry.get('isNew'))})
+    return items
+
+
+def _record_cms_recent_updates(cms_type: str, old_payload: Any, new_payload: Any) -> None:
+    """Diffs old vs new CMS payload and logs newly added/updated items to data/cms_recent_updates.json."""
+    try:
+        old_items = _extract_cms_items_flat(cms_type, old_payload)
+        new_items = _extract_cms_items_flat(cms_type, new_payload)
+        old_keys = {(re.sub(r'\s+', ' ', x['title']).strip().lower(), x['url'].strip()) for x in old_items}
+        old_new_flags = {(re.sub(r'\s+', ' ', x['title']).strip().lower(), x['url'].strip()): x.get('is_new', False) for x in old_items}
+
+        added = []
+        for item in new_items:
+            key = (re.sub(r'\s+', ' ', item['title']).strip().lower(), item['url'].strip())
+            if key not in old_keys or (item.get('is_new') and not old_new_flags.get(key, False)):
+                added.append({
+                    "cms_type": cms_type,
+                    "title": item['title'],
+                    "url": item['url'],
+                    "category": item['category'],
+                    "badge": item['badge'],
+                    "updated_at": int(time.time()) if 'time' in globals() else 0
+                })
+
+        if not added:
+            return
+
+        existing = _read_json_safe(CMS_RECENT_UPDATES_PATH, [])
+        if not isinstance(existing, list):
+            existing = []
+
+        # Merge newly added items at top, deduplicating by (cms_type, url, title)
+        seen = set()
+        merged = []
+        for entry in added + existing:
+            if not isinstance(entry, dict):
+                continue
+            ek = (entry.get('cms_type', ''), entry.get('url', '').strip().lower(), entry.get('title', '').strip().lower())
+            if ek in seen:
+                continue
+            seen.add(ek)
+            merged.append(entry)
+
+        merged = merged[:60]
+        tmp_path = CMS_RECENT_UPDATES_PATH + '.tmp'
+        with open(tmp_path, 'w', encoding='utf-8') as f:
+            json.dump(merged, f, indent=2, ensure_ascii=False)
+        os.replace(tmp_path, CMS_RECENT_UPDATES_PATH)
+    except Exception as err:
+        print(f"⚠️ CMS recent updates tracking warning: {err}")
+
+
 def load_catalog():
-    global PORTAL_CATALOG, URL_MAP, FILENAME_MAP, TITLE_MAP, CMS_LIVE_ITEMS, CMS_APPLICATIONS
+    global PORTAL_CATALOG, URL_MAP, FILENAME_MAP, TITLE_MAP, CMS_LIVE_ITEMS, CMS_APPLICATIONS, CMS_RECENT_UPDATES
     base_catalog = []
     if os.path.exists(CATALOG_PATH):
         try:
@@ -743,6 +853,9 @@ def load_catalog():
     try:
         live_items, cms_apps = load_cms_live_items()
         CMS_LIVE_ITEMS = live_items
+        CMS_APPLICATIONS = cms_apps
+        recent_raw = _read_json_safe(CMS_RECENT_UPDATES_PATH, [])
+        CMS_RECENT_UPDATES = recent_raw if isinstance(recent_raw, list) else []
         CMS_APPLICATIONS = cms_apps
 
         # Merge live CMS items first (so latest CMS edits take priority), then base catalog
@@ -2694,7 +2807,7 @@ def build_canonical_response_for_resource(query, res, intent):
             answer = "To apply for leave, track biometric attendance, or download monthly salary pay slips, log in to the official **PruWorks HRMS Portal** (https://mapims-hrms.tecvinesolutions.com). For manual leave slips or HR inquiries, contact the HR Department in the Admin Office (Ext: 2173 / 2169)."
         links = [
             {"title": "PruWorks HRMS Portal", "url": "https://mapims-hrms.tecvinesolutions.com", "category": "HR & Payroll", "badge": "System"},
-            {"title": "List of Holidays for the Year 2026", "url": "http://192.168.101.75:3000/files/LIST%20OF%20HOLIDAYS%20FOR%20THE%20YEAR%202026.pdf", "category": "HR Forms", "badge": "Holiday Calendar"},
+            {"title": "List of Holidays for the Year 2026", "url": "http://192.168.101.75:3000/files/Holiday%202025.pdf", "category": "HR Forms", "badge": "Holiday Calendar"},
             {"title": "Human Resource Manual (HRM) 2025", "url": "http://192.168.101.75:3000/files/HUMAN%20RESOURCE%20MANUAL(HRM)%202025.pdf", "category": "Manuals & SOPs", "badge": "HR Manual"}
         ]
         suggestions = ["PruWorks HRMS Staff Login", "List of Holidays 2026", "Admin HR Ext: 2173 / 2169"]
@@ -4765,17 +4878,43 @@ def resolve_latest_or_new_cms_query(query: str) -> Optional[Dict[str, Any]]:
     wants_manual = any(k in q_lower for k in ['manual', 'manuals', 'sop', 'sops', 'nabh'])
     wants_form = any(k in q_lower for k in ['form', 'forms', 'checklist', 'consent'])
     wants_circular = any(k in q_lower for k in ['circular', 'circulars'])
+    wants_app = any(k in q_lower for k in ['app', 'apps', 'application', 'applications'])
     wants_announcement = any(k in q_lower for k in ['announcement', 'announcements', 'notice', 'notices', 'banner', 'alert'])
-    wants_quality_all = ('quality' in q_lower)
+    wants_cms_all = any(k in q_lower for k in ['cms', 'portal update', 'portal updates', 'recent update', 'recent updates', 'latest update', 'latest updates'])
+    wants_quality_all = ('quality' in q_lower) or wants_cms_all
 
-    if not (wants_committee or wants_manual or wants_form or wants_circular or wants_announcement or wants_quality_all):
+    if not (wants_committee or wants_manual or wants_form or wants_circular or wants_app or wants_announcement or wants_quality_all):
         return None
 
-    committees_new = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'committees.json' and i.get('is_new')]
+    asks_badge_only = any(k in q_lower for k in ['new badge', 'badge new', 'marked new'])
+
+    def _merge_recent_and_new(cms_types, live_new_list, fallback_list):
+        recent_for_type = []
+        seen = set()
+        for r in CMS_RECENT_UPDATES:
+            if r.get('cms_type') in cms_types:
+                uk = (r.get('url') or '').strip().lower()
+                if uk and uk not in seen:
+                    seen.add(uk)
+                    recent_for_type.append(r)
+        if recent_for_type and not asks_badge_only:
+            return recent_for_type
+        merged = list(recent_for_type)
+        for item in live_new_list:
+            uk = (item.get('url') or '').strip().lower()
+            if uk and uk not in seen:
+                seen.add(uk)
+                merged.append(item)
+        if not merged and fallback_list:
+            return fallback_list
+        return merged
+
+    committees_new = _merge_recent_and_new(('committees',), [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'committees.json' and i.get('is_new')], [])
     committees_all = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'committees.json']
-    manuals_new = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'manuals.json' and i.get('is_new')]
+    manuals_new = _merge_recent_and_new(('manuals',), [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'manuals.json' and i.get('is_new')], [])
     manuals_all = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'manuals.json']
-    forms_new = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') in ('common-forms.json', 'consent-forms.json', 'hr-forms.json', 'it-forms.json') and i.get('is_new')]
+    forms_new = _merge_recent_and_new(('common-forms', 'consent-forms', 'hr-forms', 'it-forms'), [i for i in CMS_LIVE_ITEMS if i.get('cms_source') in ('common-forms.json', 'consent-forms.json', 'hr-forms.json', 'it-forms.json') and i.get('is_new')], [])
+    apps_new = _merge_recent_and_new(('applications',), [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'applications' and i.get('is_new')], [])
     circulars_new = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'circulars.json' and i.get('is_new')]
     circulars_all = [i for i in CMS_LIVE_ITEMS if i.get('cms_source') == 'circulars.json']
 
@@ -4784,24 +4923,32 @@ def resolve_latest_or_new_cms_query(query: str) -> Optional[Dict[str, Any]]:
     suggestions = []
 
     if wants_committee or wants_quality_all:
-        picks = committees_new if committees_new else committees_all[:3]
+        picks = committees_new if committees_new else committees_all[:4]
         if picks:
-            titles = ", ".join(f"**{p['title']}**" for p in picks[:5])
-            label = "Latest Committee & MOM updates (marked NEW by Quality)" if committees_new else "Latest Committee & MOM documents"
+            titles = ", ".join(f"**{p['title']}**" for p in picks[:8])
+            label = "Latest Committee & MOM updates (CMS / NEW)" if committees_new else "Latest Committee & MOM documents"
             answer_parts.append(f"{label}: {titles}.")
-            for p in picks[:5]:
-                links.append({"title": p['title'], "url": p['url'], "category": p['category'], "badge": p['badge']})
+            for p in picks[:8]:
+                links.append({"title": p['title'], "url": p['url'], "category": p['category'], "badge": p.get('badge', 'Committee')})
             suggestions.append("Committees & MOM Directory")
 
     if wants_manual or wants_quality_all:
-        picks = manuals_new if manuals_new else manuals_all[:4]
+        picks = manuals_new if manuals_new else manuals_all[:6]
         if picks:
-            titles = ", ".join(f"**{p['title']}**" for p in picks[:6])
-            label = "Latest NABH Manuals & SOPs (marked NEW by Quality)" if manuals_new else "Latest NABH Manuals & SOPs"
+            titles = ", ".join(f"**{p['title']}**" for p in picks[:12])
+            label = "Latest NABH Manuals & SOPs (CMS / NEW)" if manuals_new else "Latest NABH Manuals & SOPs"
             answer_parts.append(f"{label}: {titles}.")
-            for p in picks[:6]:
-                links.append({"title": p['title'], "url": p['url'], "category": p['category'], "badge": p['badge']})
+            for p in picks[:12]:
+                links.append({"title": p['title'], "url": p['url'], "category": p['category'], "badge": p.get('badge', 'Manual')})
             suggestions.append("Hospital Manuals Hub")
+
+    if wants_app or wants_cms_all:
+        if apps_new:
+            titles = ", ".join(f"**{p['title']}**" for p in apps_new[:8])
+            answer_parts.append(f"Recently updated Portal Applications: {titles}.")
+            for p in apps_new[:8]:
+                links.append({"title": p['title'], "url": p['url'], "category": p.get('category', 'Applications'), "badge": p.get('badge', 'Application')})
+            suggestions.append("In-House Applications")
 
     if wants_form or wants_quality_all:
         if forms_new:
@@ -4860,14 +5007,17 @@ def resolve_latest_or_new_cms_query(query: str) -> Optional[Dict[str, Any]]:
     }
 
 
-def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
+def resolve_cms_live_match(query: str, verified_role: str = ACCESS_PUBLIC) -> Optional[Dict[str, Any]]:
     """
-    Checks live CMS-managed applications (data/applications.json) and CMS forms
+    Checks live CMS-managed applications (data/applications.json) and CMS forms/manuals/committees
     so newly published or updated CMS items are immediately found even for
     natural-language queries with typos (e.g. 'i need to raise the incidnet').
     """
     if not query or not CMS_LIVE_ITEMS:
         return None
+
+    allowed_levels = set(ROLE_PERMISSIONS.get(verified_role, [ACCESS_PUBLIC]))
+    recent_urls = {(r.get('url') or '').strip().lower() for r in CMS_RECENT_UPDATES}
 
     q_lower = query.lower().strip()
     q_tokens = tokenize(q_lower)
@@ -4875,7 +5025,8 @@ def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
         'need', 'want', 'raise', 'submit', 'report', 'apply', 'open', 'launch',
         'give', 'url', 'link', 'please', 'pls', 'bro', 'help', 'where', 'how',
         'can', 'could', 'would', 'should', 'tell', 'show', 'find', 'get', 'use',
-        'about', 'details', 'detail', 'explain'
+        'about', 'details', 'detail', 'explain',
+        'enga', 'engae', 'pananum', 'pannanum', 'seiyanum', 'podanum', 'venum', 'vendum', 'epdi', 'eppadi', 'sollunga'
     }
     if not informative_tokens:
         return None
@@ -4894,16 +5045,26 @@ def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
     best_item = None
     best_score = 0
 
-    # Score CMS Applications and CMS Forms
+    # Score CMS Applications, Forms, Manuals, and Committees
     for item in CMS_LIVE_ITEMS:
         is_app = bool(item.get('is_cms_app'))
-        is_cms_form = item.get('cms_source') in ('common-forms.json', 'consent-forms.json', 'hr-forms.json', 'it-forms.json')
+        src = item.get('cms_source', '')
+        is_cms_form = src in ('common-forms.json', 'consent-forms.json', 'hr-forms.json', 'it-forms.json')
+        is_cms_doc = src in ('manuals.json', 'committees.json')
         if not is_app:
-            if not is_cms_form:
+            item_url_l = (item.get('url') or '').strip().lower()
+            is_recent = item_url_l in recent_urls
+            if not is_recent and get_file_required_access_level(item.get('url', '')) not in allowed_levels:
                 continue
-            if is_policy_question and not is_form_query:
-                continue
-            if not (is_action_or_app_query or is_form_query):
+            if is_cms_form:
+                if is_policy_question and not is_form_query:
+                    continue
+                if not (is_action_or_app_query or is_form_query):
+                    continue
+            elif is_cms_doc:
+                # Allow matching newly uploaded manuals/committees by specific title
+                pass
+            else:
                 continue
 
         title_lower = item.get('title', '').lower()
@@ -4935,8 +5096,9 @@ def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
             best_score = score
             best_item = item
 
-    # For CMS apps require >= 48; for CMS forms require >= 60 (or >= 48 when form/action explicitly requested)
-    min_threshold = 48 if (best_item and best_item.get('is_cms_app')) else (55 if (is_form_query or is_action_or_app_query) else 85)
+    # For CMS apps require >= 48; for CMS forms require >= 55; for manuals/committees require >= 100 (strong title match)
+    is_cms_doc = best_item and best_item.get('cms_source') in ('manuals.json', 'committees.json')
+    min_threshold = 48 if (best_item and best_item.get('is_cms_app')) else (100 if is_cms_doc else (55 if (is_form_query or is_action_or_app_query) else 85))
     if not best_item or best_score < min_threshold:
         return None
 
@@ -4948,8 +5110,44 @@ def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
     badge = best_item.get('badge', 'Application' if is_app else 'Form')
     hub_url = best_item.get('hubPage', './index.html#in-house-apps' if is_app else './index.html#forms')
 
+    links = [{"title": title, "url": url, "category": cat, "badge": badge}]
+    related_form_titles = []
+
+    # When matching a CMS application, also attach related CMS form(s) (e.g. Incident Report Form)
     if is_app:
-        answer = f"To do this, use **{title}** ({cat}). Launch it directly via the link: {url}"
+        app_title_tokens = tokenize(title.lower()) - {'application', 'app', 'portal', 'system', 'reporting', 'report'}
+        match_pool = (app_title_tokens | informative_tokens) - {'report', 'reporting'}
+        for cand in CMS_LIVE_ITEMS:
+            if cand.get('is_cms_app'):
+                continue
+            if cand.get('cms_source') not in ('common-forms.json', 'consent-forms.json', 'hr-forms.json', 'it-forms.json'):
+                continue
+            cand_url = (cand.get('url') or '').strip()
+            if not cand_url or cand_url == url:
+                continue
+            cand_title_tokens = tokenize(cand.get('title', '').lower())
+            if any(
+                (t in cand_title_tokens) or (len(t) >= 4 and any(SequenceMatcher(None, t, ct).ratio() >= 0.80 for ct in cand_title_tokens if len(ct) >= 4))
+                for t in match_pool
+            ):
+                links.append({
+                    "title": cand['title'],
+                    "url": cand_url,
+                    "category": cand.get('category', 'Forms'),
+                    "badge": cand.get('badge', 'Form')
+                })
+                related_form_titles.append(cand['title'])
+                if len(related_form_titles) >= 2:
+                    break
+
+    links.append({"title": "Portal Hub", "url": hub_url, "category": "Navigation", "badge": "Hub"})
+
+    if is_app:
+        if related_form_titles:
+            forms_str = ", ".join(f"**{ft}**" for ft in related_form_titles)
+            answer = f"To do this, use the **{title}** application ({url}). You can also download the related form: {forms_str}."
+        else:
+            answer = f"To do this, use **{title}** ({cat}). Launch it directly via the link: {url}"
     else:
         desc_part = f" — {desc}" if desc and desc.lower() not in title.lower() else ""
         new_tag = " [NEW]" if best_item.get('is_new') else ""
@@ -4957,15 +5155,13 @@ def resolve_cms_live_match(query: str) -> Optional[Dict[str, Any]]:
 
     return {
         "answer": answer,
-        "links": [
-            {"title": title, "url": url, "category": cat, "badge": badge},
-            {"title": "Portal Hub", "url": hub_url, "category": "Navigation", "badge": "Hub"}
-        ],
-        "suggestions": [title, "Hospital Forms Vault", "IT Helpdesk Ext: 2226"],
+        "links": links,
+        "suggestions": [title] + related_form_titles + ["Hospital Forms Vault"],
         "auto_open": bool(is_app),
         "auto_open_url": url if is_app else None,
         "auto_open_title": title if is_app else None,
         "is_app": is_app,
+        "_cms_match_score": best_score,
         "grounding_status": "CMS_LIVE_MATCH"
     }
 
@@ -5144,7 +5340,9 @@ def resolve_emergency_code_resources(query, role):
     for link in result['links']:
         add(link)
     result['links'] = list(links.values())
-    if not pages and links:
+    if not pages and not result['links'] and resolve_cms_live_match(query, role):
+        return None
+    if not pages and result['links']:
         result.update(answer=f"Related forms and documents for **Code {code.title()}**.",
                       grounding_status='CATALOG')
     result['auto_open'] = False
@@ -5201,14 +5399,14 @@ def execute_search_pipeline(query: str, verified_role: str = ACCESS_PUBLIC) -> D
     # 0d. Canonical Resource Registry & Explicit Intent Resolution
     registered = resolve_exact_registered_resource(query, intent)
 
+    # 0e. Live CMS Applications, Forms, Manuals & Committees Resolution (instant awareness of CMS uploads/edits)
+    cms_live_res = resolve_cms_live_match(query, verified_role)
+    if cms_live_res and (not registered or (cms_live_res.get('_cms_match_score', 0) >= 150 and registered.get('intent_type') != SearchIntent.OPEN_APPLICATION)):
+        cms_live_res.pop('_cms_match_score', None)
+        return cms_live_res
+
     if registered and not should_route_to_knowledge_retrieval(query, intent, registered):
         return tag_app_auto_open(build_canonical_response_for_resource(query, registered, intent), registered, intent)
-
-    # 0e. Live CMS Applications & Action Forms Resolution (instant awareness of CMS uploads/edits)
-    if not registered:
-        cms_live_res = resolve_cms_live_match(query)
-        if cms_live_res:
-            return cms_live_res
 
     # 1. Telephony and Department Intercom Directory Lookups resolve deterministically
     if (matched_dept or is_telephony_query(query)) and not should_route_to_knowledge_retrieval(query, intent, registered):
@@ -5888,7 +6086,7 @@ def generate_catalog_fallback_result(query, candidates=None):
             answer = "To apply for leave, track biometric attendance, or download monthly salary pay slips, log in to the official **PruWorks HRMS Portal** (https://mapims-hrms.tecvinesolutions.com). For manual leave slips or HR inquiries, contact the HR Department in the Admin Office (Ext: 2173 / 2169)."
         links = [
             {"title": "PruWorks HRMS Portal", "url": "https://mapims-hrms.tecvinesolutions.com", "category": "HR & Payroll", "badge": "System"},
-            {"title": "List of Holidays for the Year 2026", "url": "http://192.168.101.75:3000/files/LIST%20OF%20HOLIDAYS%20FOR%20THE%20YEAR%202026.pdf", "category": "HR Forms", "badge": "Holiday Calendar"},
+            {"title": "List of Holidays for the Year 2026", "url": "http://192.168.101.75:3000/files/Holiday%202025.pdf", "category": "HR Forms", "badge": "Holiday Calendar"},
             {"title": "Human Resource Manual (HRM) 2025", "url": "http://192.168.101.75:3000/files/HUMAN%20RESOURCE%20MANUAL(HRM)%202025.pdf", "category": "Manuals & SOPs", "badge": "HR Manual"}
         ]
         suggestions = ["PruWorks HRMS Staff Login", "List of Holidays 2026", "Admin HR Ext: 2173 / 2169"]
@@ -6388,7 +6586,7 @@ def generate_catalog_fallback_result(query, candidates=None):
         return {
             "answer": answer,
             "links": [
-                {"title": "List of Holidays for the Year 2026", "url": "http://192.168.101.75:3000/files/LIST%20OF%20HOLIDAYS%20FOR%20THE%20YEAR%202026.pdf", "category": "HR Forms", "badge": "Holiday Calendar"},
+                {"title": "List of Holidays for the Year 2026", "url": "http://192.168.101.75:3000/files/Holiday%202025.pdf", "category": "HR Forms", "badge": "Holiday Calendar"},
                 {"title": "APH HR Forms Hub", "url": "./index.html#forms", "category": "Forms Vault", "badge": "HR Hub"}
             ],
             "suggestions": ["List of Holidays 2026", "PruWorks HRMS Portal", "Admin HR Ext: 2173 / 2169"]
@@ -6528,7 +6726,10 @@ def generate_catalog_fallback_result(query, candidates=None):
         suggestions = ["IT Intercom: 2226 / 2228", "Emergency Casualty: 2001 / 2800", "Blood Bank Ext: 2131"]
         return {"answer": answer, "links": links, "suggestions": suggestions}
 
-    is_apply_leave_intent = any(k in q_lower for k in ['leave', 'leavu', 'vidumurai', 'viduppu', 'விடுமுறை', 'விடுப்பு', 'permission', 'vacation']) and not any(k in q_lower for k in ['list of holidays', 'holiday calendar'])
+    is_apply_leave_intent = any(k in q_lower for k in [
+        'leave', 'leavu', 'vidumurai', 'viduppu', 'விடுமுறை', 'விடுப்பு', 'permission', 'vacation',
+        'festival', 'festivals', 'pongal', 'diwali', 'deepavali', 'christmas', 'pandigai', 'பண்டிகை'
+    ]) and not any(k in q_lower for k in ['list of holidays', 'holiday calendar'])
     is_salary_intent = any(k in q_lower for k in ['salary', 'payslip', 'pay slip', 'payroll', 'wages', 'sambalam', 'sampalam', 'sambala', 'சம்பளம்', 'சம்பள', 'ரசீது'])
     is_attendance_intent = any(k in q_lower for k in ['attendance', 'biometric', 'punch', 'punching', 'varugai', 'வருகை']) and not is_apply_leave_intent
     is_ticket_intent = any(k in q_lower for k in ['ticket', 'ticketing', 'job order', 'breakdown', 'complaint', 'repair', 'not working', 'fault', 'bug', 'பழுது']) and not any(k in q_lower for k in ['sop', 'manual', 'policy', 'guideline', 'protocol', 'கையேடு', 'விதிமுறை'])
@@ -6550,10 +6751,16 @@ def generate_catalog_fallback_result(query, candidates=None):
 
     if is_apply_leave_intent:
         if is_tamil:
-            answer = "விடுமுறை விண்ணப்பிக்க (Apply Leave) அல்லது உங்கள் விடுப்பு நிலவரத்தைப் பார்க்க **PruWorks HRMS** போர்ட்டலில் (https://mapims-hrms.tecvinesolutions.com) உள்நுழையவும். பணியாளர் வருகை, விடுமுறை விண்ணப்பம் மற்றும் ஒப்புதல் அனைத்தும் PruWorks மூலமாக செய்யப்படுகிறது. நேரடி படிவங்களுக்கு மனிதவளத் துறையை (Admin Office, Ext: 2173 / 2169) தொடர்பு கொள்ளலாம்."
+            answer = "பண்டிகை மற்றும் பொது விடுமுறை நாட்களைப் பார்க்க **List of Holidays for the Year 2026** பார்க்கவும். விடுமுறை விண்ணப்பிக்க (Apply Leave) மற்றும் உங்கள் விடுப்பு இருப்பை (Leave Balance) சரிபார்க்க **PruWorks HRMS** போர்ட்டலில் (https://mapims-hrms.tecvinesolutions.com) உள்நுழையவும். விடுமுறை விதிமுறைகளை **Human Resources Manual (HRM 2025)** கையேட்டில் பார்க்கலாம் (Admin HR: Ext 2173 / 2169)."
         else:
-            answer = "To apply for leave or check your leave balance, log in to the **PruWorks HRMS Portal** (https://mapims-hrms.tecvinesolutions.com) using your employee login. Staff attendance, duty schedules, and leave approvals are managed in PruWorks. For manual leave slips, visit the HR Department in the Admin Office (Ext: 2173 / 2169) or refer to the **Human Resources Manual (HRM 2025)**."
-        suggestions = ["PruWorks HRMS Staff Login", "APH HR Forms Hub", "List of Holidays - 2026"]
+            answer = "To check festival/public holidays, view the **List of Holidays for the Year 2026**. To check your leave balance and apply for leave, log in to the **PruWorks HRMS Portal** (https://mapims-hrms.tecvinesolutions.com). You can also review institutional leave rules and eligibility in the **Human Resources Manual (HRM 2025)** (Admin HR: Ext 2173 / 2169)."
+        links = [
+            {"title": "List of Holidays for the Year 2026", "url": "http://192.168.101.75:3000/files/Holiday%202025.pdf", "category": "HR Forms", "badge": "Holiday Calendar"},
+            {"title": "PruWorks HRMS Portal (Check Leave & Apply)", "url": "https://mapims-hrms.tecvinesolutions.com", "category": "Core Systems", "badge": "HRMS"},
+            {"title": "Human Resources Manual (HRM - 2025)", "url": "http://192.168.101.75:3000/files/HRM%202025.pdf", "category": "HR Forms", "badge": "HRM Manual"},
+            {"title": "APH HR Forms Hub", "url": "./hrforms.html", "category": "Forms Vault", "badge": "HR Hub"}
+        ]
+        suggestions = ["List of Holidays - 2026", "PruWorks HRMS Staff Login", "Human Resources Manual (HRM 2025)"]
 
     elif is_salary_intent:
         if is_tamil:
@@ -7321,6 +7528,9 @@ class APHPortalRequestHandler(SimpleHTTPRequestHandler):
                 target_file = os.path.join(BASE_DIR, CMS_ALLOWED_FILES[cms_type])
                 os.makedirs(os.path.dirname(target_file), exist_ok=True)
 
+                # Read previous payload before overwriting so we can track newly added/updated CMS items
+                old_payload = _read_json_safe(target_file, [] if cms_type in ('announcements', 'committees', 'applications') else {})
+
                 # Create backup
                 if os.path.exists(target_file):
                     try:
@@ -7340,6 +7550,9 @@ class APHPortalRequestHandler(SimpleHTTPRequestHandler):
                     f.flush()
                     os.fsync(f.fileno())
                 os.replace(temp_file, target_file)
+
+                # Track newly added/updated items for instant 'recent/latest' AI search answers
+                _record_cms_recent_updates(cms_type, old_payload, clean_payload)
 
                 # Immediately reload in-memory catalog & CMS live items for instant AI/search awareness
                 load_catalog()

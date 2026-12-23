@@ -1143,7 +1143,7 @@ RESOURCE_REGISTRY = {
     "DOC_HOLIDAYS_2026": {
         "id": "DOC_HOLIDAYS_2026",
         "title": "List of Holidays for the Year 2026",
-        "url": "http://192.168.101.75:3000/files/LIST%20OF%20HOLIDAYS%20FOR%20THE%20YEAR%202026.pdf",
+        "url": "http://192.168.101.75:3000/files/Holiday%202025.pdf",
         "category": "HR Circulars",
         "badge": "Circular",
         "intent_type": SearchIntent.FIND_DOCUMENT,
